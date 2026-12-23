@@ -13,6 +13,7 @@ import { getWorld, type CountryFeature } from '../map/world'
 import { useGame } from '../store'
 import { nearLabel } from './globe/labels'
 import { useSlowGame } from './hooks'
+import { rankTag, useDeclutter } from './globe/declutter'
 import { useIdleGlobe } from './globe/idle'
 import { paintSignature } from './globe/paint'
 import { useArmyLayer } from './globe/useArmyLayer'
@@ -103,6 +104,9 @@ interface Marker {
   lng: number
   title: string
   yours: boolean
+  /** The capital keeps its name whatever is near it; bigger countries come before smaller ones. */
+  capital?: boolean
+  size?: number
   city?: boolean
   /** A city so close to its country's name that its own name would cover it: drawn as a dot, named on hover in the country card. */
   dot?: boolean
@@ -176,8 +180,22 @@ function paintBattle(b: BattleOverlay, reduced: boolean): HTMLElement {
   return el
 }
 
+/** Which tag stays when two collide: a battle, then your countries, then a hot front, then your forces, then everyone else's. */
+function tagRank(m: Marker): number {
+  if (m.battle) return 100
+  if (m.presence) return m.presence.hot ? 80 : m.presence.mine ? 55 : 35
+  if (m.station) return m.yours ? 65 : 45
+  if (m.city) return m.dot ? 5 : 20
+  return m.capital ? 95 : 70 + Math.min(20, m.size ?? 0)
+}
+
 function paintMarker(d: object): HTMLElement {
   const m = d as Marker
+  const el = drawMarker(m)
+  return m.pop ? el : rankTag(el, tagRank(m))
+}
+
+function drawMarker(m: Marker): HTMLElement {
   if (m.station) return paintStation(m.station)
   if (m.presence) return paintPresenceMarker(m.presence)
   if (m.battle) return paintBattle(m.battle, useGame.getState().settings.reducedMotion)
@@ -241,7 +259,7 @@ export function WorldGlobe() {
   }, [reducedMotion])
 
   const globeMaterial = useMemo(
-    () => new THREE.MeshPhongMaterial({ color: new THREE.Color('#16375f'), emissive: new THREE.Color('#0c2342'), shininess: 22, specular: new THREE.Color('#c5d8ee') }),
+    () => new THREE.MeshPhongMaterial({ color: new THREE.Color('#16375f'), emissive: new THREE.Color('#0c2342'), shininess: 9, specular: new THREE.Color('#1c3048') }),
     [],
   )
 
@@ -392,7 +410,7 @@ export function WorldGlobe() {
     for (const r of Object.values(game.regions)) {
       if (r.owner !== game.playerId) continue
       const mr = map.regions[r.id]
-      out.push({ key: r.id, lat: mr.lat, lng: mr.lng, title: mr.name, yours: true })
+      out.push({ key: r.id, lat: mr.lat, lng: mr.lng, title: mr.name, yours: true, capital: game.nations[game.playerId].capital === r.id, size: Math.sqrt(mr.basePopulation) })
       // Your other big cities show as small dots, so you can see where your country lives.
       // A city near the country's own name is a dot, so its name chip never hides the country's (Hamburg and Munich over Germany).
       for (const c of r.cities) if (c.lat !== undefined && c.lng !== undefined) out.push({ key: c.id, lat: c.lat, lng: c.lng, title: c.name, yours: false, city: true, dot: nearLabel(c.lat, c.lng, mr.lat, mr.lng) })
@@ -424,6 +442,8 @@ export function WorldGlobe() {
     const withPresence = presenceMarkers.length ? [...base, ...presenceMarkers] : base
     return kept.size ? [...withPresence, ...kept.values()] : withPresence
   }, [pins, stationMarkers, presenceMarkers, battles, pops])
+
+  useDeclutter(ref, markers)
 
   const army = useArmyLayer(ref, reducedMotion)
   const missileFx = useMissileFx(ref, reducedMotion)

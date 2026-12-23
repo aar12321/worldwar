@@ -113,7 +113,21 @@ export function visibleNations(game: GameState, map: WorldMap, player: NationId)
 }
 
 const hot = (game: GameState, player: NationId, other: NationId) => hasCasusBelli(game, other, player) || hasCasusBelli(game, player, other) || heatNow(game, game.borders?.[pairKey(player, other)]) > 0
-const short = (name: string) => (name.length > 11 ? `${name.slice(0, 10)}.` : name)
+/** A long name on a small badge: the usual short form, else as many whole words as fit, else cut with an ellipsis. */
+const SHORT: Record<string, string> = { 'United States of America': 'USA', 'United Kingdom': 'UK', 'United Arab Emirates': 'UAE', 'Dem. Rep. Congo': 'DR Congo', 'Bosnia and Herz.': 'Bosnia', 'Papua New Guinea': 'Papua N.G.' }
+export function short(name: string): string {
+  if (SHORT[name]) return SHORT[name]
+  if (name.length <= 12) return name
+  const words = name.split(' ')
+  let out = words[0]
+  for (const w of words.slice(1)) {
+    if (out.length + w.length + 1 > 12) break
+    out += ` ${w}`
+  }
+  // "Trinidad", not "Trinidad and".
+  out = out.replace(/ (and|of|the)$/, '')
+  return out.length <= 13 && out.length > 3 ? out : `${name.slice(0, 11)}…`
+}
 
 /**
  * Builds what the globe draws. `lod` thins it out far away: from afar only the player's own forces, the straits that matter and the

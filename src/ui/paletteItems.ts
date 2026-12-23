@@ -95,7 +95,8 @@ export function buildPaletteItems(): PaletteItem[] {
   // Rival nations: diplomacy and agencies for each.
   for (const n of Object.values(game.nations)) {
     if (!n.alive || n.id === game.playerId) continue
-    const lands = `${regionsOf(game, n.id).length} countries`
+    const held = regionsOf(game, n.id).length
+    const lands = `${held} ${held === 1 ? 'country' : 'countries'}`
     out.push({ id: `dip:${n.id}`, label: `Diplomacy with ${n.name}`, hint: lands, group: 'Nations', keywords: n.name, run: () => st.openDiplomacy(n.id) })
     out.push({ id: `rel:${n.id}`, label: `Relations with ${n.name}`, hint: 'visits, aid, ventures, plans', group: 'Nations', keywords: `${n.name} relationship opinion`, run: () => st.openRelations(n.id) })
     out.push({ id: `loc:${n.id}`, label: `Locate ${n.name} on the map`, hint: 'closes the desk and turns the globe', group: 'Nations', keywords: `${n.name} find show where`, run: () => st.locateNation(n.id) })

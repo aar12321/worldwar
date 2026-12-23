@@ -62,7 +62,7 @@ export function Setup() {
   return (
     <>
     <div className="absolute inset-0 z-30 pointer-events-none">
-      <motion.div initial={{ opacity: 0, y: -12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }} className="setup-title absolute top-8 left-1/2 -translate-x-1/2 text-center w-[min(640px,90vw)]">
+      <motion.div initial={{ opacity: 0, y: -12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }} className="setup-title absolute top-8 left-1/2 -translate-x-1/2 text-center w-[min(580px,90vw)]">
         <p className="text-[13px] font-medium text-white/50">January 2026</p>
         <h1 className="text-[40px] font-semibold tracking-tight text-white mt-1">Worlds of Others</h1>
         <p className="setup-blurb mt-2 text-[15px] text-white/65">Pick a nation, turn by turn or live. You win by holding every country in the world, yours or puppets of yours.</p>
@@ -213,8 +213,14 @@ export function Setup() {
         <div className="setup-foot border-t border-white/10 p-4 space-y-2.5">
         <div className="flex gap-2">
           {hasSave && (
-            <button className="btn flex-1 py-3" onClick={loadGame}>
-            Continue{saved ? ` ${saved.nation}, ${saved.date}${saved.live ? ' (live)' : ''}` : ''}
+            <button className="btn flex-1 py-2" onClick={loadGame}>
+            <span className="block leading-tight">Continue</span>
+            {saved && (
+              <span className="block text-[12px] font-medium text-white/75 leading-tight mt-0.5">
+                {saved.nation}, {saved.date}
+                {saved.live ? ' (live)' : ''}
+              </span>
+            )}
           </button>
           )}
           <button className="btn btn-primary flex-[2] py-3 text-[15px]" disabled={!pick} onClick={() => {

@@ -62,7 +62,7 @@ function DeltaFlash({ value, format }: { value: number; format: (v: number) => s
           animate={{ opacity: 0, y: -16 }}
           transition={{ duration: 1.2, ease: 'easeOut' }}
           onAnimationComplete={() => setFlash((f) => (f?.id === flash.id ? null : f))}
-          className={`absolute left-3 -top-1 text-[11px] font-semibold pointer-events-none ${flash.d > 0 ? 'text-[#30d158]' : 'text-[#ff6961]'}`}
+          className={`absolute right-1 top-5 text-[11px] font-semibold pointer-events-none ${flash.d > 0 ? 'text-[#30d158]' : 'text-[#ff6961]'}`}
         >
           {flash.d > 0 ? '+' : '-'}
           {format(Math.abs(flash.d))}
@@ -202,7 +202,7 @@ export function HUD() {
                 </button>
               </div>
             </div>
-            <div className="relative">
+            <div>
             <div className="text-[13px] text-white/70 h-5 overflow-hidden">
               <AnimatePresence mode="popLayout" initial={false}>
                 <motion.div
@@ -217,7 +217,7 @@ export function HUD() {
               </AnimatePresence>
             </div>
             {live && (
-              <div className="absolute inset-x-0 bottom-0">
+              <div className="mt-1">
                 <MonthBar />
               </div>
             )}

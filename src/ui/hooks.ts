@@ -115,10 +115,16 @@ export function useAdvice(limit = 6): Advice[] {
   return useMemo(() => (game ? adviceFor(game, orders).slice(0, limit) : []), [game, orders, limit])
 }
 
-export const fmt = (v: number, digits = 0) =>
-  Math.abs(v) >= 10000 ? `${(v / 1000).toFixed(1)}k` : v.toFixed(digits)
+export const fmt = (v: number, digits = 0) => {
+  const text = Math.abs(v) >= 10000 ? `${(v / 1000).toFixed(1)}k` : v.toFixed(digits)
+  // A small loss that rounds away is nothing, not "-0".
+  return /^-0(\.0+)?$/.test(text) ? text.slice(1) : text
+}
 
-export const signed = (v: number, digits = 1) => `${v >= 0 ? '+' : ''}${fmt(v, digits)}`
+export const signed = (v: number, digits = 1) => {
+  const text = fmt(v, digits)
+  return text.startsWith('-') ? text : `+${text}`
+}
 
 /**
  * The name of the person playing a nation, when it is another human's (online). Null for AI nations and for your own.
