@@ -45,6 +45,7 @@ const KILL = 0.78
 
 export function playLaunch(e: FxEngine, kind: string, at: Pt) {
   const size = LAUNCH_SIZE[kind] ?? 4
+  e.onSound?.('launch', Math.min(1, size / 9))
   const style = FLIGHT_STYLES[(kind as keyof typeof FLIGHT_STYLES) in FLIGHT_STYLES ? (kind as keyof typeof FLIGHT_STYLES) : 'cruise']
   e.add(K.FLASH, { dur: 1600, prio: PRIO.flash, lat: at.lat, lng: at.lng, b: size, color: e.colorblind ? style.cb : style.color })
   // A ground ring where the missile left.

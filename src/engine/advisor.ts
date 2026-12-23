@@ -618,7 +618,7 @@ export function advise(s: GameState, map: WorldMap, nationId: NationId, pending:
       add('idea', 35, {
         id: 'expand',
         title: `${name(target.region)} is your weakest neighbor`,
-        detail: `You are about ${target.ratio.toFixed(1)} times as strong as ${s.nations[target.owner].name}. Declaring war costs influence, and every war has a monthly bill.`,
+        detail: `You are about ${target.ratio.toFixed(1)} times as strong as ${s.nations[target.owner].name}. Build a case first: with a reason, a war costs far less influence and good will. Every war has a monthly bill.`,
         action: 'Look at it',
         target: { desk: 'map', region: target.region },
       })
@@ -680,7 +680,7 @@ export const OBJECTIVES: { id: Milestone; title: string; how: string; target: Ad
   { id: 'build', title: 'Upgrade your country', how: 'Open Economy and buy a factory or a farm.', target: { desk: 'economy', tab: 'country' } },
   { id: 'train', title: 'Train a unit', how: 'Open Military and train infantry, tanks or planes.', target: { desk: 'military', tab: 'forces' } },
   { id: 'research', title: 'Research a technology', how: 'Open Research and pick one you can afford.', target: { desk: 'research' } },
-  { id: 'war', title: 'Declare war on a neighbor', how: 'Click a country on the globe, then Declare war.', target: { desk: 'military', tab: 'wars' } },
+  { id: 'war', title: 'Declare war on a neighbor', how: 'Click a neighbor on the globe and build a case against it. With a reason for war, declaring one is cheap.', target: { desk: 'military', tab: 'wars' } },
   { id: 'win', title: 'Win a battle', how: 'Plan an attack in the War Room and push the Defense Line back.', target: { desk: 'military', tab: 'wars' } },
   { id: 'capture', title: 'Capture a country', how: 'Keep attacking until the Defense Line reaches zero.', target: { desk: 'military', tab: 'wars' } },
 ]

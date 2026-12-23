@@ -115,10 +115,16 @@ export function OnlineEntry({ onClose }: { onClose: () => void }) {
                 <button
                   className="text-[12px] text-white/55 underline underline-offset-2 hover:text-white/80"
                   onClick={() => {
-                    if (window.confirm(`Delete the saved game ${sv.code} from this device?`)) {
-                      deleteOnlineSave(sv.code)
-                      setSaves(listOnlineSaves())
-                    }
+                    useGame.getState().askConfirm({
+                      title: `Delete the saved game ${sv.code}?`,
+                      text: 'It is removed from this device for good. The other players keep their own copies.',
+                      label: 'Delete',
+                      danger: true,
+                      run: () => {
+                        deleteOnlineSave(sv.code)
+                        setSaves(listOnlineSaves())
+                      },
+                    })
                   }}
                 >
                   Delete this save

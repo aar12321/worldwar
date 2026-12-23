@@ -7,7 +7,7 @@ import { militarySheet, type UnitStatLine } from '../engine/militaryStats'
 import { trainMonths } from '../engine/training'
 import { useGame } from '../store'
 import { Pips } from './bits'
-import { fmt, usePlayerView } from './hooks'
+import { fmt, signed, usePlayerView } from './hooks'
 import { UnitIcon } from './icons'
 import { DeskTabs, OrderButton, PanelShell, TabHost } from './panel'
 import { NumberStepper } from './widgets'
@@ -184,8 +184,8 @@ function Forces() {
       <Tiles compact four>
         <StatTile label="Strength" value={sheet.totalPower.toFixed(0)} />
         <StatTile label="Divisions" value={formatDivisions(sheet.totalUnits)} sub={[sheet.inField > 0.05 ? `${formatDivisions(sheet.totalUnits - sheet.inField)} at home · ${formatDivisions(sheet.inField)} in the field` : '', player.military.deployment ? `${formatDivisions(sheet.onStation)} on station · ${formatDivisions(sheet.reserve)} reserve` : ''].filter(Boolean).join(' · ') || undefined} />
-        <StatTile label="Upkeep" value={`-${fmt(sheet.upkeep, 1)}`} sub="money a month" />
-        <StatTile label="Food" value={`-${fmt(sheet.foodUse, 1)}`} sub="a month" />
+        <StatTile label="Upkeep" value={signed(-sheet.upkeep)} sub="money a month" />
+        <StatTile label="Food" value={signed(-sheet.foodUse)} sub="a month" />
       </Tiles>
       <p className={`text-[14px] ${sheet.combinedArms ? 'text-[#6eeb8a]' : 'text-white/70'}`}>
         {sheet.combinedArms

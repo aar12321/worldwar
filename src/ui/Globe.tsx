@@ -13,6 +13,8 @@ import { getWorld, type CountryFeature } from '../map/world'
 import { useGame } from '../store'
 import { nearLabel } from './globe/labels'
 import { useSlowGame } from './hooks'
+import { rankTag, useDeclutter } from './globe/declutter'
+import { useIdleGlobe } from './globe/idle'
 import { paintSignature } from './globe/paint'
 import { useArmyLayer } from './globe/useArmyLayer'
 import { useMissileFx } from './globe/useMissileFx'
@@ -102,6 +104,9 @@ interface Marker {
   lng: number
   title: string
   yours: boolean
+  /** The capital keeps its name whatever is near it; bigger countries come before smaller ones. */
+  capital?: boolean
+  size?: number
   city?: boolean
   /** A city so close to its country's name that its own name would cover it: drawn as a dot, named on hover in the country card. */
   dot?: boolean
@@ -175,8 +180,22 @@ function paintBattle(b: BattleOverlay, reduced: boolean): HTMLElement {
   return el
 }
 
+/** Which tag stays when two collide: a battle, then your countries, then a hot front, then your forces, then everyone else's. */
+function tagRank(m: Marker): number {
+  if (m.battle) return 100
+  if (m.presence) return m.presence.hot ? 80 : m.presence.mine ? 55 : 35
+  if (m.station) return m.yours ? 65 : 45
+  if (m.city) return m.dot ? 5 : 20
+  return m.capital ? 95 : 70 + Math.min(20, m.size ?? 0)
+}
+
 function paintMarker(d: object): HTMLElement {
   const m = d as Marker
+  const el = drawMarker(m)
+  return m.pop ? el : rankTag(el, tagRank(m))
+}
+
+function drawMarker(m: Marker): HTMLElement {
   if (m.station) return paintStation(m.station)
   if (m.presence) return paintPresenceMarker(m.presence)
   if (m.battle) return paintBattle(m.battle, useGame.getState().settings.reducedMotion)
@@ -240,7 +259,7 @@ export function WorldGlobe() {
   }, [reducedMotion])
 
   const globeMaterial = useMemo(
-    () => new THREE.MeshPhongMaterial({ color: new THREE.Color('#16375f'), emissive: new THREE.Color('#0c2342'), shininess: 22, specular: new THREE.Color('#c5d8ee') }),
+    () => new THREE.MeshPhongMaterial({ color: new THREE.Color('#16375f'), emissive: new THREE.Color('#0c2342'), shininess: 9, specular: new THREE.Color('#1c3048') }),
     [],
   )
 
@@ -391,7 +410,7 @@ export function WorldGlobe() {
     for (const r of Object.values(game.regions)) {
       if (r.owner !== game.playerId) continue
       const mr = map.regions[r.id]
-      out.push({ key: r.id, lat: mr.lat, lng: mr.lng, title: mr.name, yours: true })
+      out.push({ key: r.id, lat: mr.lat, lng: mr.lng, title: mr.name, yours: true, capital: game.nations[game.playerId].capital === r.id, size: Math.sqrt(mr.basePopulation) })
       // Your other big cities show as small dots, so you can see where your country lives.
       // A city near the country's own name is a dot, so its name chip never hides the country's (Hamburg and Munich over Germany).
       for (const c of r.cities) if (c.lat !== undefined && c.lng !== undefined) out.push({ key: c.id, lat: c.lat, lng: c.lng, title: c.name, yours: false, city: true, dot: nearLabel(c.lat, c.lng, mr.lat, mr.lng) })
@@ -424,6 +443,8 @@ export function WorldGlobe() {
     return kept.size ? [...withPresence, ...kept.values()] : withPresence
   }, [pins, stationMarkers, presenceMarkers, battles, pops])
 
+  useDeclutter(ref, markers)
+
   const army = useArmyLayer(ref, reducedMotion)
   const missileFx = useMissileFx(ref, reducedMotion)
   // The effects overlay draws flights and the marks of recent hits itself; the plain arcs and points step aside while it does.
@@ -445,6 +466,11 @@ export function WorldGlobe() {
   const launchSite = game?.nations[game.playerId]?.space?.missions.length ? game.nations[game.playerId].capital : ''
   const spaceRings = useMemo(() => (launchSite && map.regions[launchSite] ? [{ lat: map.regions[launchSite].lat, lng: map.regions[launchSite].lng, color: '#bf5af2', maxRadius: 3.2, repeat: 2200 }] : []), [launchSite])
   const allRings = useMemo(() => (army.threatRings.length || spaceRings.length || presence.rings.length || missileFx.rings.length ? [...rings, ...army.threatRings, ...spaceRings, ...presence.rings, ...missileFx.rings] : rings), [rings, army.threatRings, spaceRings, presence.rings, missileFx.rings])
+
+  // Rings and drawn arcs repeat for as long as they are there; the dashes along paths are slow and can be drawn less often.
+  const motion = useRef({ fast: false, slow: false })
+  motion.current = { fast: allRings.length > 0 || (armyProps.arcsData?.length ?? 0) > 0 || (fxProps.pointsData?.length ?? 0) > 0, slow: !reducedMotion && (pathsData?.length ?? 0) > 0 }
+  useIdleGlobe(ref, motion)
 
   const ringColor = useCallback((r: object) => (t: number) => withAlpha((r as { color: string }).color, Math.max(0, 1 - t)), [])
 

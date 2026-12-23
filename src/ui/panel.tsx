@@ -98,7 +98,8 @@ export function PanelShell({ title, kicker, panel, children, wide = false, tabs 
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null
     const el = drawer.ref.current
-    if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true })
+    // A window on top keeps the keyboard.
+    if (el && !el.contains(document.activeElement) && !document.querySelector('[role="dialog"][aria-modal="true"]')) el.focus({ preventScroll: true })
     return () => {
       if (document.activeElement === document.body || el?.contains(document.activeElement)) before?.focus?.({ preventScroll: true })
     }
@@ -256,7 +257,7 @@ export function TabHost({ desk }: { desk: string }) {
   }, [tab])
   if (!Body || !tab) return <EmptyState title="Nothing here yet" body="This tab has no content." />
   return (
-    <motion.div ref={ref} key={tab} role="tabpanel" aria-labelledby={`tab-${tab}`} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.14, ease: 'easeOut' }}>
+    <motion.div ref={ref} key={tab} className="space-y-5" role="tabpanel" aria-labelledby={`tab-${tab}`} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.14, ease: 'easeOut' }}>
       <Suspense fallback={<Skeleton lines={6} />}>
         <Body />
       </Suspense>

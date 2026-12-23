@@ -30,6 +30,9 @@ import { DISPATCH_TONE, friendLine, newsFor, orderNews, presentLiveStep } from '
 import { takeoverNote } from './ui/onlineLiveText'
 import { speak } from './ui/plain'
 import type { PendingConfirm } from './ui/confirmRules'
+import { addBackup, BACKUP_EVERY, dropOldestBackup, infoOf, listBackups, openBackup, packSave, readInfo, unpackSave, type Backup, type SaveInfo } from './save/archive'
+import { defaultAudio, sanitizeAudio, type AudioPrefs } from './audio/audio'
+import { createTabGuard } from './save/tabGuard'
 import { applyPrefs, defaultPrefs, migrateSettingsUi, motionReduced, sanitizePrefs, systemReducesMotion, type UiPrefs } from './ui/prefs'
 import { isProgramSection, setProgramSection } from './ui/programSection'
 
@@ -82,6 +85,8 @@ export interface Settings {
   liveSpeed: 1 | 2 | 4
   /** How the interface looks and behaves for this person: text size, contrast, density, pins, recents. */
   ui: UiPrefs
+  /** How loud the game is. */
+  audio: AudioPrefs
 }
 
 export interface Toast {
@@ -282,6 +287,10 @@ export interface GameStore {
   /** Save slots, on this device. Each keeps a whole game and the month's waiting orders. */
   saveSlot(slot: number): boolean
   loadSlot(slot: number): boolean
+  /** Opens one of the automatic backups. */
+  loadBackup(id: string): boolean
+  /** True when another tab has taken over this save: nothing here is written until the player takes it back. */
+  displaced: boolean
   /** The game as a file's text, to keep or to move to another device. */
   exportSave(): string | null
   importSave(text: string): boolean
@@ -335,6 +344,10 @@ export interface GameStore {
   openWarRoom(target: RegionId | null): void
   setAircraftOpen(open: boolean): void
   endTurn(): void
+  /** What the button and the Enter key do: says the month is being played, lets that be drawn, then plays it. */
+  playTurn(): void
+  /** A month is being played: the button says so. */
+  resolving: boolean
   /** Live games: start or stop the clock. */
   play(): void
   pause(): void
@@ -370,6 +383,7 @@ const defaultSettings: Settings = {
   liveReport: 'note',
   liveSpeed: 1,
   ui: defaultPrefs(),
+  audio: defaultAudio(),
 }
 
 /** Keeps a stored setting only if it has a value the game understands. */
@@ -389,6 +403,7 @@ function sanitizeSettings(raw: Partial<Settings>): Settings {
     liveReport: oneOf(merged.liveReport, ['note', 'pause'], 'note'),
     liveSpeed: oneOf(merged.liveSpeed, [1, 2, 4], 1),
     ui,
+    audio: sanitizeAudio(raw.audio),
   }
 }
 
@@ -447,28 +462,46 @@ export function peekSave(): { nation: string; date: string; live: boolean } | nu
   }
 }
 
-export interface SlotInfo {
+export interface SlotInfo extends SaveInfo {
   slot: number
-  nation: string
-  date: string
-  live: boolean
-  savedAt: number
 }
 
 /** What a save slot holds, or null when it is empty or damaged. */
 export function peekSlot(slot: number): SlotInfo | null {
   try {
-    const raw = localStorage.getItem(SLOT_KEY(slot))
-    if (!raw) return null
-    const saved = JSON.parse(raw) as { savedAt: number; game: GameState }
-    const g = saved.game
-    const nation = g?.nations?.[g.playerId]?.name
-    if (!nation) return null
-    const live = g.settings?.mode === 'live'
-    return { slot, nation, live, date: live ? dayDate(g.turn, g.day ?? 0) : turnDate(g.turn), savedAt: saved.savedAt ?? 0 }
+    const info = readInfo(localStorage.getItem(SLOT_KEY(slot)))
+    return info && { slot, ...info }
   } catch {
     return null
   }
+}
+
+const deviceStore = (): Storage | null => {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage
+  } catch {
+    return null
+  }
+}
+
+/** The automatic backups on this device, newest first. */
+export const peekBackups = (): Backup[] => listBackups(deviceStore())
+
+/** Keeps a copy of the campaign the autosave holds, before another game takes its place. */
+function backUpAutosave() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY)
+    if (!raw) return
+    const game = JSON.parse(raw) as GameState
+    if (infoOf(game, 0)) addBackup(deviceStore(), game, loadOrders(game.playerId), Date.now())
+  } catch {
+    /* a save that cannot be read has nothing to back up */
+  }
+}
+
+/** The start of a quarter is kept, so a campaign can go back up to a year. */
+function backUpQuarter(game: GameState) {
+  if (!session && !guard.displaced() && game.outcome === 'playing' && (game.turn - 1) % BACKUP_EVERY === 0) addBackup(deviceStore(), game, [], Date.now())
 }
 
 function hasStoredSave(): boolean {
@@ -482,12 +515,25 @@ function hasStoredSave(): boolean {
 /** The live online session, if any. Online games are never saved to this device: the host holds the game. */
 let session: OnlineSession | null = null
 
+/** Writes a save. One the player is counting on matters more than old automatic copies: those are given up, oldest first, until it fits. */
+function setItemMakingRoom(key: string, text: string) {
+  for (;;) {
+    try {
+      localStorage.setItem(key, text)
+      return
+    } catch (e) {
+      if (!dropOldestBackup(localStorage)) throw e
+    }
+  }
+}
+
 /** Writes the game to this device now. Returns false when storage refused it (full, or private browsing). */
 function writeGame(game: GameState | null): boolean {
   try {
     // A finished game is not worth resuming, so it never stays as the save.
-    if (game && game.outcome === 'playing') localStorage.setItem(SAVE_KEY, JSON.stringify(game))
-    else {
+    if (game && game.outcome === 'playing') {
+      setItemMakingRoom(SAVE_KEY, JSON.stringify(game))
+    } else {
       localStorage.removeItem(SAVE_KEY)
       localStorage.removeItem(ORDERS_KEY)
     }
@@ -496,6 +542,18 @@ function writeGame(game: GameState | null): boolean {
     return false
   }
 }
+
+const guard = createTabGuard(
+  `t${Math.random().toString(36).slice(2)}`,
+  deviceStore,
+  typeof window === 'undefined' ? null : window,
+  () => {
+    if (!session && useGame.getState().game) useGame.setState({ displaced: true, running: false })
+  },
+  () => {
+    if (!useGame.getState().game) useGame.setState({ hasSave: hasStoredSave() })
+  },
+)
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null
 let queuedSave: { game: GameState | null } | null = null
@@ -508,7 +566,7 @@ export function flushSave() {
   saveTimer = null
   const q = queuedSave
   queuedSave = null
-  if (!q) return
+  if (!q || guard.displaced()) return
   const ok = writeGame(q.game)
   const st = useGame.getState()
   if (ok) {
@@ -526,7 +584,8 @@ export function flushSave() {
  * `now` writes at once: leaving a game, or a game that ended.
  */
 function save(game: GameState | null, orders?: Order[], now = false) {
-  if (session) return
+  // Another tab is playing this save now: writing here would undo what the player did there.
+  if (session || guard.displaced()) return
   if (orders) writeOrders(orders)
   queuedSave = { game }
   if (now || !game || game.outcome !== 'playing') {
@@ -645,12 +704,12 @@ export type Hold = 'online' | 'over' | 'event' | 'battle' | 'report' | 'planning
  * The reason is the one the player sees, in the order the windows are drawn: the end of the game when no battle is playing, then
  * the jump-to box and a question being asked, then help, a battle, the report, a decision, and last the War Room.
  */
-export function liveHold(st: Pick<GameStore, 'game' | 'fxQueue' | 'summary' | 'warRoom' | 'helpOpen' | 'online'> & Partial<Pick<GameStore, 'paletteOpen' | 'confirm' | 'aircraftOpen'>>): Hold | null {
+export function liveHold(st: Pick<GameStore, 'game' | 'fxQueue' | 'summary' | 'warRoom' | 'helpOpen' | 'online'> & Partial<Pick<GameStore, 'paletteOpen' | 'confirm' | 'aircraftOpen' | 'displaced'>>): Hold | null {
   if (st.online) return 'online'
   if (!st.game) return 'over'
   const battle = st.fxQueue.length > 0
   if (st.game.outcome !== 'playing' && !battle) return 'over'
-  if (st.paletteOpen || st.confirm || st.aircraftOpen) return 'planning'
+  if (st.paletteOpen || st.confirm || st.aircraftOpen || st.displaced) return 'planning'
   if (st.helpOpen) return 'help'
   if (battle) return 'battle'
   if (st.summary) return 'report'
@@ -921,7 +980,7 @@ async function connect(name: string, code: string, role: 'create' | 'join' | 're
       onSeats: (seats) => patch({ seats, connecting: false }),
       onKicked: () => {
         leaveSession()
-        useGame.setState({ online: null, game: null, orders: [], undoStack: [], selectedRegion: null, panel: 'none', fxQueue: [], fxTotal: 0, summary: null, warRoom: null, aircraftOpen: false, hasSave: hasStoredSave() })
+        useGame.setState({ online: null, game: null, orders: [], undoStack: [], selectedRegion: null, panel: 'none', fxQueue: [], fxTotal: 0, summary: null, warRoom: null, aircraftOpen: false, displaced: false, hasSave: hasStoredSave() })
         useGame.getState().toast('The host removed you from the game.', 'error', 9000)
       },
       onRematch: () => {
@@ -987,9 +1046,12 @@ async function connect(name: string, code: string, role: 'create' | 'join' | 're
 function enterGame(game: GameState, orders: Order[] | undefined): boolean {
   if (session || useGame.getState().online) return false
   withMonth(game)
+  flushSave()
+  backUpAutosave()
+  guard.claim()
   const kept = (orders ?? []).filter((o): o is Order => keptOrder(o, game.playerId))
   save(game, kept, true)
-  useGame.setState({ running: false, undoStack: [], confirm: null, selectedArmy: null, recentBattles: [], liveNote: null, game, orders: kept, selectedRegion: game.playerId, panel: 'none', fxQueue: [], fxTotal: 0, summary: null, warRoom: null, aircraftOpen: false, hasSave: true })
+  useGame.setState({ running: false, undoStack: [], confirm: null, selectedArmy: null, recentBattles: [], liveNote: null, game, orders: kept, selectedRegion: game.playerId, panel: 'none', fxQueue: [], fxTotal: 0, summary: null, warRoom: null, aircraftOpen: false, hasSave: true, displaced: false })
   useGame.getState().toast('Game loaded.', 'success', 2500)
   return true
 }
@@ -1028,6 +1090,8 @@ export const useGame = create<GameStore>((set, get) => ({
   liveNote: null,
   savedAt: null,
   saveFailed: false,
+  displaced: false,
+  resolving: false,
   confirm: null,
   paletteOpen: false,
   deskTabs: {},
@@ -1041,8 +1105,12 @@ export const useGame = create<GameStore>((set, get) => ({
   newGame(opts) {
     const { map } = getWorld()
     const game = withMonth(createInitialState(map, opts))
+    flushSave()
+    backUpAutosave()
+    guard.claim()
     save(game, [], true)
     set({
+      displaced: false,
       running: false,
       undoStack: [],
       confirm: null,
@@ -1073,9 +1141,10 @@ export const useGame = create<GameStore>((set, get) => ({
       const raw = localStorage.getItem(SAVE_KEY)
       if (!raw) return
       const game = withMonth(normalizeGame(JSON.parse(raw) as GameState, getWorld().map))
-      set({ running: false, undoStack: [], selectedArmy: null, recentBattles: [], liveNote: null, game, orders: loadOrders(game.playerId), selectedRegion: game.playerId, panel: 'none', fxQueue: [], fxTotal: 0, summary: null, warRoom: null, aircraftOpen: false })
+      guard.claim()
+      set({ displaced: false, running: false, undoStack: [], selectedArmy: null, recentBattles: [], liveNote: null, game, orders: loadOrders(game.playerId), selectedRegion: game.playerId, panel: 'none', fxQueue: [], fxTotal: 0, summary: null, warRoom: null, aircraftOpen: false })
     } catch {
-      get().toast('Save file is corrupted.', 'error')
+      get().toast('That save is damaged and could not be opened. Load game has automatic backups of earlier months.', 'error')
     }
   },
 
@@ -1086,7 +1155,7 @@ export const useGame = create<GameStore>((set, get) => ({
     }
     const { game, orders } = get()
     if (game) save(game, orders, true)
-    set({ running: false, selectedArmy: null, liveNote: null, game: null, orders: [], selectedRegion: null, panel: 'none', fxQueue: [], fxTotal: 0, summary: null, warRoom: null, aircraftOpen: false, hasSave: hasStoredSave() })
+    set({ running: false, selectedArmy: null, liveNote: null, game: null, orders: [], selectedRegion: null, panel: 'none', fxQueue: [], fxTotal: 0, summary: null, warRoom: null, aircraftOpen: false, displaced: false, hasSave: hasStoredSave() })
   },
 
   abandonGame() {
@@ -1106,7 +1175,9 @@ export const useGame = create<GameStore>((set, get) => ({
     const { game, orders } = get()
     if (!game || session) return false
     try {
-      localStorage.setItem(SLOT_KEY(slot), JSON.stringify({ savedAt: Date.now(), game, orders }))
+      const text = packSave(game, orders, Date.now())
+      if (!text) return false
+      setItemMakingRoom(SLOT_KEY(slot), text)
       get().toast(`Saved to slot ${slot}.`, 'success', 2500)
       return true
     } catch {
@@ -1119,10 +1190,21 @@ export const useGame = create<GameStore>((set, get) => ({
     try {
       const raw = localStorage.getItem(SLOT_KEY(slot))
       if (!raw) return false
-      const saved = JSON.parse(raw) as { game: GameState; orders?: Order[] }
+      const saved = unpackSave(raw)
       return enterGame(normalizeGame(saved.game, getWorld().map), saved.orders)
     } catch {
       get().toast('That save is damaged and could not be opened.', 'error')
+      return false
+    }
+  },
+
+  loadBackup(id) {
+    try {
+      const saved = openBackup(deviceStore(), id)
+      if (!saved) throw new Error('gone')
+      return enterGame(normalizeGame(saved.game, getWorld().map), saved.orders)
+    } catch {
+      get().toast('That backup is damaged and could not be opened. Try another one.', 'error')
       return false
     }
   },
@@ -1484,7 +1566,7 @@ export const useGame = create<GameStore>((set, get) => ({
     // In a live game the army sets out and fights when it arrives.
     if (result.army) {
       const a = result.army
-      set({ warRoom: null, aircraftOpen: false, game: next })
+      set({ warRoom: null, aircraftOpen: false, game: next, undoStack: [...get().undoStack, { game, label: `the army to ${map.regions[target].name}` }].slice(-UNDO_LIMIT) })
       save(next)
       get().toast(`An army left for ${map.regions[target].name}. It arrives ${absDate(a.end)}.`, 'info', 5000)
       return true
@@ -1497,7 +1579,8 @@ export const useGame = create<GameStore>((set, get) => ({
     const queue = settings.battleScenes === 'off' ? [] : [result.battle]
     if (result.battle.captured) flashCapture(target, false, next.nations[game.playerId].color)
     if (result.battle.intercept) get().toast(`Their patrols met your landing at sea and sank ${result.battle.intercept.sunk.toFixed(1)} divisions of it.`, 'error', 5000)
-    set({ game: next, fxQueue: [...get().fxQueue, ...queue], fxTotal: get().fxQueue.length + queue.length })
+    // A battle that was fought cannot be taken back, so nothing done before it can be either: undoing that would undo the battle with it.
+    set({ game: next, undoStack: [], fxQueue: [...get().fxQueue, ...queue], fxTotal: get().fxQueue.length + queue.length })
     if (!queue.length) {
       const name = map.regions[target].name
       const b = result.battle
@@ -1546,6 +1629,27 @@ export const useGame = create<GameStore>((set, get) => ({
     return plans.length
   },
 
+  playTurn() {
+    const { game, resolving, fxQueue } = get()
+    if (resolving) return
+    // Nothing to work out here: a live game, a decision still to make, or a room where the host plays the month.
+    if (session || !game || isLive(game) || game.pendingEvent || game.outcome !== 'playing' || fxQueue.length > 0) return get().endTurn()
+    set({ resolving: true })
+    let done = false
+    const run = () => {
+      if (done) return
+      done = true
+      try {
+        get().endTurn()
+      } finally {
+        set({ resolving: false })
+      }
+    }
+    // One frame to draw the label, then the work. A hidden tab draws no frames, so a timer stands behind it.
+    if (typeof requestAnimationFrame !== 'undefined') requestAnimationFrame(() => setTimeout(run, 0))
+    setTimeout(run, 150)
+  },
+
   endTurn() {
     const { game, orders, fxQueue, online } = get()
     if (!game || isLive(game) || game.pendingEvent || game.outcome !== 'playing' || fxQueue.length > 0) return
@@ -1559,6 +1663,7 @@ export const useGame = create<GameStore>((set, get) => ({
     const next = resolveTurn(game, map, [...orders, ...botOrders])
     const shown = presentMonth(game, next, game.playerId)
     save(next, [])
+    backUpQuarter(next)
     set({ game: next, orders: [], undoStack: [], ...shown })
     // A standing auto-command plans the new month at once, so its attacks are in the tray to look over (and take out) before the month ends.
     if (get().autoCommand.on) get().planAutoCommand()
@@ -1622,6 +1727,7 @@ export const useGame = create<GameStore>((set, get) => ({
       const failed = step.state.log.filter((e) => e.turn === game.turn && e.text.startsWith('Order failed') && e.nations.includes(game.playerId))
       if (failed.length) st.toast(failed.length === 1 ? failed[0].text : `${failed.length} orders failed at the month's end. See the report.`, 'error', 7000)
       save(patch.game!, [])
+      backUpQuarter(patch.game!)
     } else if (shown.mine.length) patch.game = { ...step.state, monthStart: { ...month, battles: [...month.battles, ...shown.mine.map(lineOf)] } }
     set(patch)
   },
@@ -1712,7 +1818,7 @@ export const useGame = create<GameStore>((set, get) => ({
 
   leaveOnline() {
     leaveSession()
-    set({ online: null, undoStack: [], eventDismissedTurn: null, game: null, orders: [], selectedRegion: null, panel: 'none', fxQueue: [], fxTotal: 0, summary: null, warRoom: null, aircraftOpen: false, hasSave: hasStoredSave() })
+    set({ online: null, undoStack: [], eventDismissedTurn: null, game: null, orders: [], selectedRegion: null, panel: 'none', fxQueue: [], fxTotal: 0, summary: null, warRoom: null, aircraftOpen: false, displaced: false, hasSave: hasStoredSave() })
   },
 
   sendChat(text) {

@@ -62,7 +62,7 @@ function DeltaFlash({ value, format }: { value: number; format: (v: number) => s
           animate={{ opacity: 0, y: -16 }}
           transition={{ duration: 1.2, ease: 'easeOut' }}
           onAnimationComplete={() => setFlash((f) => (f?.id === flash.id ? null : f))}
-          className={`absolute left-3 -top-1 text-[11px] font-semibold pointer-events-none ${flash.d > 0 ? 'text-[#30d158]' : 'text-[#ff6961]'}`}
+          className={`absolute right-1 top-5 text-[11px] font-semibold pointer-events-none ${flash.d > 0 ? 'text-[#30d158]' : 'text-[#ff6961]'}`}
         >
           {flash.d > 0 ? '+' : '-'}
           {format(Math.abs(flash.d))}
@@ -136,7 +136,8 @@ export function HUD() {
   const view = usePlayerView()
   const fxBusy = useGame((s) => s.fxQueue.length > 0)
   const reduced = useGame((s) => s.settings.reducedMotion)
-  const endTurn = useGame((s) => s.endTurn)
+  const endTurn = useGame((s) => s.playTurn)
+  const resolving = useGame((s) => s.resolving)
   const setReady = useGame((s) => s.setReady)
   const online = useGame((s) => (s.online?.status === 'playing' ? s.online : null))
   const setPanel = useGame((s) => s.setPanel)
@@ -175,7 +176,7 @@ export function HUD() {
   const watching = !!online && game.eliminated.includes(game.playerId)
   const waiting = !!online && online.ready.includes(game.playerId)
   const blocked = !!game.pendingEvent || fxBusy || game.outcome !== 'playing' || watching
-  const label = game.pendingEvent ? 'Decide first' : fxBusy ? 'Battle playing' : watching ? 'Watching' : online ? (waiting ? 'Waiting for others' : 'Ready') : 'Next turn'
+  const label = game.pendingEvent ? 'Decide first' : resolving ? 'Playing the month…' : fxBusy ? 'Battle playing' : watching ? 'Watching' : online ? (waiting ? 'Waiting for others' : 'Ready') : 'Next turn'
   const civic = econ.buildings.civic
 
   return (
@@ -201,7 +202,7 @@ export function HUD() {
                 </button>
               </div>
             </div>
-            <div className="relative">
+            <div>
             <div className="text-[13px] text-white/70 h-5 overflow-hidden">
               <AnimatePresence mode="popLayout" initial={false}>
                 <motion.div
@@ -216,7 +217,7 @@ export function HUD() {
               </AnimatePresence>
             </div>
             {live && (
-              <div className="absolute inset-x-0 bottom-0">
+              <div className="mt-1">
                 <MonthBar />
               </div>
             )}
@@ -262,7 +263,7 @@ export function HUD() {
             <Row k={live ? 'Waiting for the 1st' : 'Waiting for next turn'} v={fmt(-committed.capital)} />
             {player.inDebt && <p className="text-[13px] text-[#ff6961]">In debt. Stability is falling.</p>}
           </Resource>
-          <Resource label="Food" amount={player.resources.food} delta={signed(econ.netFood)} warn={player.foodShortage || econ.netFood < 0}>
+          <Resource label="Food" amount={player.resources.food} delta={signed(econ.netFood)} warn={player.foodShortage || econ.netFood < -0.05}>
             <Row k="Grown" v={signed(econ.foodProduction)} />
             <Row k="Eaten" v={signed(-econ.foodConsumption)} warn />
             <Row k="Farm levels" v={`${econ.buildings.farm}`} />
@@ -276,7 +277,7 @@ export function HUD() {
             <Row k="University levels" v={`${econ.buildings.university}`} />
             <p className="text-[13px] text-white/65">Spend it in Research. A technology you pick arrives when the month ends.</p>
           </Resource>
-          <Resource label="Oil" amount={player.resources.oil} delta={signed(econ.netOil)} warn={player.oilShortage || econ.netOil < 0}>
+          <Resource label="Oil" amount={player.resources.oil} delta={signed(econ.netOil)} warn={player.oilShortage || econ.netOil < -0.05}>
             <Row k="Pumped" v={signed(econ.oilProduction)} />
             <Row k="Burned by your units" v={signed(-econ.oilUse)} warn />
             {player.oilShortage ? <p className="text-[13px] text-[#ff6961]">Out of oil: tanks, planes and ships fight at 60%.</p> : <p className="text-[13px] text-white/65">Tanks, planes and warships burn it. Buy more on the market in Economy.</p>}
@@ -285,7 +286,7 @@ export function HUD() {
             <Row k="Made each month" v={signed(econ.steelProduction)} />
             <p className="text-[13px] text-white/65">Tanks, artillery, planes and warships are built from steel. Factories and mines make it.</p>
           </Resource>
-          <Resource label="Goods" amount={player.resources.goods} delta={signed(econ.netGoods)} warn={player.goodsShortage || econ.netGoods < 0}>
+          <Resource label="Goods" amount={player.resources.goods} delta={signed(econ.netGoods)} warn={player.goodsShortage || econ.netGoods < -0.05}>
             <Row k="Made" v={signed(econ.goodsProduction)} />
             <Row k="Bought by your people" v={signed(-econ.goodsUse)} warn />
             {player.goodsShortage && <p className="text-[13px] text-[#ff6961]">Sold out: people are restless and stability drops.</p>}
@@ -305,6 +306,7 @@ export function HUD() {
           <button
             className={`btn btn-primary px-4 py-3 text-[15px] ${blocked || waiting ? '' : 'pulse-cta'}`}
             disabled={blocked}
+            aria-busy={resolving}
             onClick={online && waiting ? () => setReady(false) : endTurn}
             title={online ? (waiting ? 'Press to keep planning' : 'Done planning (Enter)') : 'Resolve the month (Enter)'}
           >

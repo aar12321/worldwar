@@ -45,7 +45,12 @@ export function confirmFor(game: GameState, map: WorldMap, o: Order): Omit<Pendi
   const asks = (title: string, text: string, label: string, danger = false) => ({ title, text: price ? `${text} It costs ${price}.` : text, label, danger })
   switch (o.type) {
     case 'declareWar':
-      return asks(`Declare war on ${name(o.target)}?`, `War costs money every month, tires your people, and cannot be undone except by peace. ${name(o.target)}'s allies may join.`, 'Declare war', true)
+      return asks(
+        `Declare war on ${name(o.target)}?`,
+        `War costs money every month and tires your people. ${name(o.target)}'s allies may join. ${game.multiplayer ? 'Only peace ends it.' : `You can take it back with Undo until ${isLive(game) ? 'the next day begins' : 'you fight a battle or the month ends'}. After that, only peace ends it.`}`,
+        'Declare war',
+        true,
+      )
     case 'setGovernment':
       return asks('Change the government?', `${describeOrder(game, map, o)}. Stability drops at once and you cannot change it again for two years.`, 'Change it', true)
     case 'annexPuppet':

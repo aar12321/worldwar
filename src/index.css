@@ -409,6 +409,10 @@ input[type='range'] {
   justify-content: space-between;
   gap: 12px;
 }
+/* The numbers wrap before the turn button or the clock gives up any width. */
+.hud-row > .hud-next {
+  flex-shrink: 0;
+}
 
 .tip-bubble {
   display: none;
@@ -1413,4 +1417,123 @@ select option:disabled {
 [data-motion='reduced'] .missile-edge {
   animation: none;
   opacity: 0.8;
+}
+
+/* Playing with a controller: whatever is chosen is outlined, and a mark shows which country Y picks. */
+[data-input='pad'] :focus {
+  outline: 3px solid #ffd60a;
+  outline-offset: 2px;
+}
+.pad-mark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+  z-index: 5;
+}
+
+/* Tags that would cover a more important one step aside until there is room (src/ui/globe/declutter.ts). */
+.globe-tag.crowded {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* The start card keeps clear of the title above it, whatever the size of the window. */
+@media (min-width: 641px) {
+  .setup-card {
+    max-height: calc(100dvh - 9.5rem);
+  }
+}
+
+/* Messages sit in the corner, away from the buttons at the top of the country card. */
+@media (min-width: 901px) {
+  .toast-region {
+    top: auto;
+    bottom: 16px;
+  }
+}
+/* On a narrower window the country card and the pills under the top bar share the row instead of overlapping. */
+@media (min-width: 901px) and (max-width: 1360px) {
+  body:has(.country-card) .pill-stack {
+    left: 116px;
+    right: calc(clamp(340px, 28vw, 440px) + 28px);
+    width: auto;
+    max-width: none;
+    transform: none;
+  }
+}
+
+/* A phone has no room to see the map through a panel, only to trip over it. */
+@media (max-width: 900px) {
+  .glass {
+    background: rgba(21, 23, 28, 0.97);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+/* How it ended. */
+.end-banner {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  min-height: 230px;
+  padding: 22px 16px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border: 1px solid var(--line);
+}
+.end-won {
+  background: radial-gradient(90% 120% at 50% 110%, color-mix(in srgb, var(--nation) 60%, transparent), transparent 70%), linear-gradient(#0b1530, #182a52);
+}
+.end-lost {
+  background: radial-gradient(80% 110% at 50% 115%, rgba(255, 69, 58, 0.38), transparent 70%), linear-gradient(#0d0e12, #1d1517);
+}
+.end-emblem,
+.end-name,
+.end-line {
+  position: relative;
+}
+.end-name {
+  margin-top: 6px;
+  font-size: clamp(28px, 5vw, 42px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.6);
+}
+.end-line {
+  margin-top: 4px;
+  font-size: 16px;
+  color: rgba(255, 255, 255, 0.85);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.7);
+}
+.end-moves .end-emblem {
+  animation: end-rise 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.end-moves .end-name {
+  animation: end-rise 0.9s 0.25s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.end-moves .end-line {
+  animation: end-rise 0.9s 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes end-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.94);
+  }
+}
+
+/* The title floats over the globe, so its words carry their own shade. */
+.setup-title {
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 18px rgba(0, 0, 0, 0.85);
 }

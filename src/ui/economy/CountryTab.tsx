@@ -77,7 +77,7 @@ function BulkUpgrade({ owned }: { owned: string[] }) {
         <div className="text-[13px] text-white/80" aria-live="polite">
           {plan.upgrades > 0 ? (
             <>
-              <strong>{plan.upgrades}</strong> upgrade{plan.upgrades === 1 ? '' : 's'} in <strong>{plan.countries}</strong> of {owned.length} countries for <strong>{Math.round(plan.cost)} money</strong>.
+              <strong>{plan.upgrades}</strong> upgrade{plan.upgrades === 1 ? '' : 's'} in <strong>{plan.countries}</strong> of {owned.length} {owned.length === 1 ? 'country' : 'countries'} for <strong>{Math.round(plan.cost)} money</strong>.
             </>
           ) : (
             'Nothing can be upgraded with these settings.'
@@ -160,7 +160,7 @@ function Empire({ owned, regionId }: { owned: string[]; regionId: string }) {
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="text-[16px] font-semibold">Your empire</h3>
         <span className="text-[13px] text-white/70">
-          {owned.length} countries{unsettled > 0 ? ` · ${unsettled} still settling` : ''}. A governor upgrades a country each month and never spends your last {EMPIRE.governorReserve} money.
+          {owned.length} {owned.length === 1 ? 'country' : 'countries'}{unsettled > 0 ? ` · ${unsettled} still settling` : ''}. A governor upgrades a country each month and never spends your last {EMPIRE.governorReserve} money.
         </span>
       </div>
       {/* The country shown below, picked in one tap; the full list (governors, settling, filters) folds away once the empire is big. */}

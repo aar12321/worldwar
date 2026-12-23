@@ -6,9 +6,11 @@ import { getWorld } from './map/world'
 import { useGame } from './store'
 import { ArmiesDock, ArmyCard } from './ui/ArmiesTab'
 import { BattleFX } from './ui/BattleFX'
-import { GameOver, NavRail, OrdersTray, Toasts, TurnSummary } from './ui/Chrome'
+import { GameOver } from './ui/GameOver'
+import { NavRail, OrdersTray, Toasts, TurnSummary } from './ui/Chrome'
 import { DeskSlot } from './ui/Desks'
 import { ConfirmDialog } from './ui/confirm'
+import { DisplacedDialog } from './ui/Saves'
 import { Palette } from './ui/Palette'
 import { CountryPanel } from './ui/CountryPanel'
 import { EventModal } from './ui/EventModal'
@@ -26,6 +28,8 @@ import { goBack, installNav } from './ui/navState'
 import { currentTab, targetForKey, visibleTabs } from './ui/registry'
 import { regCtxOf } from './ui/regCtx'
 import { Lobby } from './ui/Online'
+import { useGamepad } from './ui/useGamepad'
+import { useAudio } from './ui/useAudio'
 import { WarRoom } from './ui/WarRoom'
 
 // The globe (three.js, about 2 MB) and the big desks load in their own files, so the start screen appears at once.
@@ -67,7 +71,7 @@ function useShortcuts() {
         return
       }
       // A dialog is open: it handles its own keys.
-      if (st.game.pendingEvent || st.game.outcome !== 'playing' || st.fxQueue.length > 0 || st.helpOpen || st.summary || st.warRoom || st.aircraftOpen || st.confirm || st.paletteOpen) return
+      if (st.game.pendingEvent || st.game.outcome !== 'playing' || st.fxQueue.length > 0 || st.helpOpen || st.summary || st.warRoom || st.aircraftOpen || st.confirm || st.paletteOpen || st.displaced) return
       const mapMode = mapModeForKey(e.key)
       if (e.key === 'Escape') {
         if (st.panel !== 'none') st.setPanel(st.panel)
@@ -76,7 +80,7 @@ function useShortcuts() {
         // A focused button, a disclosure, a tab or a row uses Enter for itself.
         if (belongsToControl({ key: 'Enter', target }) || e.repeat) return
         e.preventDefault()
-        st.endTurn()
+        st.playTurn()
       } else if (e.key === ' ' && isLive(st.game)) {
         // A focused button uses Space for itself.
         if (belongsToControl({ key: ' ', target }) || e.repeat) return
@@ -170,6 +174,8 @@ export default function App() {
   useShortcuts()
   usePrefsEffects()
   useFlushOnExit()
+  useAudio()
+  const pad = useGamepad()
   useLiveClock(live)
   useOnlineClock(liveOnline)
   const reduced = useGame((s) => s.settings.reducedMotion)
@@ -209,12 +215,14 @@ export default function App() {
           <TurnSummary />
           <EventModal />
           <Help />
-          <ConfirmDialog />
           <Palette />
           <Announcer />
           <GameOver />
         </>
       )}
+      {pad && inGame && panel === 'none' && <div className="pad-mark" aria-hidden />}
+      <ConfirmDialog />
+      <DisplacedDialog />
       <Toasts />
     </div>
     </MotionConfig>

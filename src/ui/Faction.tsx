@@ -314,7 +314,7 @@ function Wars({ game, f }: { game: GameState; f: Faction }) {
               <span className="font-semibold">{t?.name ?? w.target}</span>
               <span className="text-white/70">since {turnDate(w.since)}</span>
             </div>
-            <div className="text-white/80">{t ? `${regionsOf(game, w.target).length} countries left` : 'fallen'} · led by {game.nations[w.lead]?.name} · {w.captured.length} taken</div>
+            <div className="text-white/80">{t ? `${regionsOf(game, w.target).length} ${regionsOf(game, w.target).length === 1 ? 'country' : 'countries'} left` : 'fallen'} · led by {game.nations[w.lead]?.name} · {w.captured.length} taken</div>
             {Object.keys(w.given).length > 0 && <div className="text-[12.5px] text-white/65">Given out: {Object.entries(w.given).map(([m, c]) => `${game.nations[m]?.name} ${c}`).join(', ')}</div>}
           </div>
         )
