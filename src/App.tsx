@@ -9,6 +9,7 @@ import { BattleFX } from './ui/BattleFX'
 import { GameOver, NavRail, OrdersTray, Toasts, TurnSummary } from './ui/Chrome'
 import { DeskSlot } from './ui/Desks'
 import { ConfirmDialog } from './ui/confirm'
+import { DisplacedDialog } from './ui/Saves'
 import { Palette } from './ui/Palette'
 import { CountryPanel } from './ui/CountryPanel'
 import { EventModal } from './ui/EventModal'
@@ -67,7 +68,7 @@ function useShortcuts() {
         return
       }
       // A dialog is open: it handles its own keys.
-      if (st.game.pendingEvent || st.game.outcome !== 'playing' || st.fxQueue.length > 0 || st.helpOpen || st.summary || st.warRoom || st.aircraftOpen || st.confirm || st.paletteOpen) return
+      if (st.game.pendingEvent || st.game.outcome !== 'playing' || st.fxQueue.length > 0 || st.helpOpen || st.summary || st.warRoom || st.aircraftOpen || st.confirm || st.paletteOpen || st.displaced) return
       const mapMode = mapModeForKey(e.key)
       if (e.key === 'Escape') {
         if (st.panel !== 'none') st.setPanel(st.panel)
@@ -209,12 +210,13 @@ export default function App() {
           <TurnSummary />
           <EventModal />
           <Help />
-          <ConfirmDialog />
           <Palette />
           <Announcer />
           <GameOver />
         </>
       )}
+      <ConfirmDialog />
+      <DisplacedDialog />
       <Toasts />
     </div>
     </MotionConfig>

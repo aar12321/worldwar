@@ -9,6 +9,7 @@ import { peekSave, useGame } from '../store'
 import { globeBridge } from './globeBridge'
 import { difficultyHint, difficultyReason, nationScore, nationTier, rankNations, suggestedDifficulty } from './nationList'
 import { OnlineEntry } from './Online'
+import { LoadGame } from './Saves'
 import { ScenarioPicker } from './ScenarioPicker'
 
 export function Setup() {
@@ -30,6 +31,8 @@ export function Setup() {
 
   const nations = useMemo(() => rankNations(map), [map])
   const [onlineOpen, setOnlineOpen] = useState(false)
+  const [loadOpen, setLoadOpen] = useState(false)
+  const askConfirm = useGame((s) => s.askConfirm)
   const [sort, setSort] = useState<'strength' | 'name'>('strength')
   const [size, setSize] = useState<'all' | 'Powerhouse' | 'Strong start' | 'Modest start' | 'Small start'>('all')
   const filtered = nations
@@ -214,22 +217,36 @@ export function Setup() {
           )}
           <button className="btn btn-primary flex-[2] py-3 text-[15px]" disabled={!pick} onClick={() => {
               if (!pick) return
-              if (hasSave && !window.confirm(`Starting a new game replaces your saved game${saved ? ` (${saved.nation}, ${saved.date})` : ''}. Start anyway?`)) return
-              newGame({ playerRegionId: pick.id, seed, difficulty, mode, ...(standard ? {} : { scenario }) })
-              // The first game opens on how it works. Closing the window remembers that it was seen.
-              if (!useGame.getState().settings.seenHelp) useGame.getState().setHelp(true)
+              const start = () => {
+                newGame({ playerRegionId: pick.id, seed, difficulty, mode, ...(standard ? {} : { scenario }) })
+                // The first game opens on how it works. Closing the window remembers that it was seen.
+                if (!useGame.getState().settings.seenHelp) useGame.getState().setHelp(true)
+              }
+              if (!hasSave) return start()
+              askConfirm({
+                title: `Start a new game as ${pick.name}?`,
+                text: `Continue will open the new game from now on. ${saved ? `Your game as ${saved.nation}, ${saved.date},` : 'Your current game'} is kept under Load game, in the automatic backups.`,
+                label: 'Start new game',
+                run: start,
+              })
             }}
           >
             Start game
           </button>
         </div>
-        <button className="btn w-full py-2.5 text-[14px]" onClick={() => setOnlineOpen(true)}>
-          Play with friends online
-        </button>
+        <div className="flex gap-2">
+          <button className="btn flex-1 py-2.5 text-[14px]" onClick={() => setLoadOpen(true)}>
+            Load game
+          </button>
+          <button className="btn flex-1 py-2.5 text-[14px]" onClick={() => setOnlineOpen(true)}>
+            Play with friends
+          </button>
+        </div>
         <p className="text-[12px] text-white/65 leading-snug">{mode === 'live' ? 'Every other nation is a rival, acting as the days pass. Live games are for one player; playing with friends online uses turns.' : 'Every other nation is a rival. They act when you press Next turn. Playing with friends? Everyone presses Ready instead.'}</p>
         </div>
       </motion.div>
     </div>
+      {loadOpen && <LoadGame onClose={() => setLoadOpen(false)} />}
       {onlineOpen && <OnlineEntry onClose={() => setOnlineOpen(false)} />}
       {scenarioOpen && <ScenarioPicker current={scenario} nation={selected} onPick={chooseScenario} onClose={() => setScenarioOpen(false)} />}
     </>

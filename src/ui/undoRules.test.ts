@@ -151,4 +151,31 @@ describe('Undo in the store', () => {
       }
     }
   })
+
+  it('a battle fought from the War Room cannot be taken back by undoing something done before it', () => {
+    const g = liveGame('turns', 'germany', 'poland')
+    const me = g.playerId
+    const farm = g.regions[me].buildings.farm
+    expect(useGame.getState().issueOrder({ type: 'build', nationId: me, regionId: me, building: 'farm' })).toBe(true)
+    expect(useGame.getState().undoStack).toHaveLength(1)
+    expect(useGame.getState().attack('poland', 'main', 'assault')).toBe(true)
+    const fought = useGame.getState().game!.battles.length
+    expect(fought).toBeGreaterThan(0)
+    expect(useGame.getState().undoStack).toHaveLength(0)
+    useGame.getState().undo()
+    expect(useGame.getState().game!.battles).toHaveLength(fought)
+    expect(useGame.getState().game!.regions[me].buildings.farm).toBe(farm + 1)
+  })
+
+  it('an army sent out in a live game is its own step: one undo calls back the army and nothing else', () => {
+    const g = liveGame('live', 'germany', 'poland')
+    const me = g.playerId
+    const farm = g.regions[me].buildings.farm
+    expect(useGame.getState().issueOrder({ type: 'build', nationId: me, regionId: me, building: 'farm' })).toBe(true)
+    expect(useGame.getState().attack('poland', 'main', 'assault')).toBe(true)
+    expect((useGame.getState().game!.armies ?? []).filter((a) => a.nationId === me)).toHaveLength(1)
+    useGame.getState().undo()
+    expect((useGame.getState().game!.armies ?? []).filter((a) => a.nationId === me)).toHaveLength(0)
+    expect(useGame.getState().game!.regions[me].buildings.farm).toBe(farm + 1)
+  })
 })

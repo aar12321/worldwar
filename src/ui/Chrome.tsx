@@ -4,10 +4,13 @@ import { turnDate } from '../engine/helpers'
 import { describeOrder } from '../engine/resolveTurn'
 import { controlled, countriesTaken, goalSentence, populationShare } from '../engine/victory'
 import { getWorld } from '../map/world'
-import { useGame, type ReportDelta } from '../store'
+import { useState } from 'react'
+import { campaignOf } from '../save/archive'
+import { peekBackups, useGame, type ReportDelta } from '../store'
 import { AdviceList } from './Briefing'
 import { fmt, signed, useAdvice, usePlayerView } from './hooks'
 import { Modal } from './Modal'
+import { LoadGame } from './Saves'
 import { Spark } from './Charts'
 
 /** The desk rail (and the phone's bottom bar). It lives in Nav.tsx and is built from the registry in registry.ts. */
@@ -200,7 +203,9 @@ export function GameOver() {
   const rematch = useGame((s) => s.rematchOnline)
   const room = useGame((s) => s.online)
   const online = !!room
+  const [loading, setLoading] = useState(false)
   if (!game || game.outcome === 'playing' || fxBusy) return null
+  if (loading && !online) return <LoadGame campaign={campaignOf(game)} onClose={() => setLoading(false)} />
   const win = game.outcome === 'victory'
   // Who won. Single-player saves from before this was recorded have no winner, so the player is it.
   const champion = game.nations[game.winner ?? game.playerId]
@@ -238,6 +243,11 @@ export function GameOver() {
           <button className="btn px-5 py-2.5 text-[15px]" onClick={quit}>
             {online ? 'Leave the room' : 'Back to the menu'}
           </button>
+          {!online && !win && peekBackups().some((b) => b.campaign === campaignOf(game)) && (
+            <button className="btn px-5 py-2.5 text-[15px]" onClick={() => setLoading(true)}>
+              Go back to an earlier month
+            </button>
+          )}
           {!online && (
             <button className="btn btn-primary px-5 py-2.5 text-[15px]" data-autofocus onClick={abandon}>
               New game
