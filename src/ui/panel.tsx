@@ -98,7 +98,8 @@ export function PanelShell({ title, kicker, panel, children, wide = false, tabs 
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null
     const el = drawer.ref.current
-    if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true })
+    // A window on top keeps the keyboard.
+    if (el && !el.contains(document.activeElement) && !document.querySelector('[role="dialog"][aria-modal="true"]')) el.focus({ preventScroll: true })
     return () => {
       if (document.activeElement === document.body || el?.contains(document.activeElement)) before?.focus?.({ preventScroll: true })
     }

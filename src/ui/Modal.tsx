@@ -57,9 +57,20 @@ export function Modal({
         }
       }
     }
+    // Something behind the window may have taken the keyboard (a desk that opened at the same moment): the window on top still answers.
+    const onStray = (e: KeyboardEvent) => {
+      if ((e.key !== 'Escape' && e.key !== 'Tab') || node.contains(e.target as Node)) return
+      if ([...document.querySelectorAll('[role="dialog"][aria-modal="true"]')].at(-1) !== node) return
+      if (e.key === 'Tab') {
+        e.preventDefault()
+        node.querySelector<HTMLElement>(FOCUSABLE)?.focus()
+      } else onKey(e)
+    }
     node.addEventListener('keydown', onKey)
+    document.addEventListener('keydown', onStray)
     return () => {
       node.removeEventListener('keydown', onKey)
+      document.removeEventListener('keydown', onStray)
       previous?.focus?.()
     }
   }, [])

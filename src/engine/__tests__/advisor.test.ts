@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { createInitialState } from '../../data/startingNations'
 import { getWorld } from '../../map/world'
-import { advise, firstWarStep } from '../advisor'
+import { advise } from '../advisor'
+import { firstWarStep, researchStep } from '../firstSteps'
+import { presetUnits } from '../commander'
+import { attackPool } from '../deploy'
+import { forecastMemo } from '../forecast'
+import { pairKey } from '../helpers'
 import { applyOrderNow, resolveTurn } from '../resolveTurn'
 import { lineMap, setMilitary, startState } from './fixtures'
 
@@ -216,7 +221,7 @@ describe('the first war, step by step', () => {
     expect(start.how).toMatch(/Build a case/)
     applyOrderNow(s, map, { type: 'buildCase', nationId: 'r0', target: 'r1' })
     const waiting = firstWarStep(s, map, 'r0', 'war')!
-    expect(waiting.how).toMatch(/ready in 3 months/)
+    expect(waiting.how).toMatch(/ready after 4 more months/)
     s.cases = []
     s.casusBelli['r0|r1'] = s.turn + 5
     s.reasons['r0|r1'] = 'Border incident'
@@ -233,5 +238,51 @@ describe('the first war, step by step', () => {
     const s = createInitialState(world, { playerRegionId: 'mexico', seed: 1, difficulty: 'normal' })
     const silent = Object.keys(s.nations).filter((id) => !firstWarStep(s, world, id, 'war'))
     expect(silent).toEqual([])
+  })
+})
+
+describe('the first war is one the player can win', () => {
+  const world = getWorld().map
+  const s = createInitialState(world, { playerRegionId: 'mexico', seed: 1, difficulty: 'normal' })
+  /** The War Room's number for everything the nation has. */
+  const odds = (state: typeof s, id: string, target: string) => {
+    const war = { ...state, wars: [...state.wars, pairKey(id, state.regions[target].owner)] }
+    return forecastMemo(war, world, id, { target, stance: 'assault', units: presetUnits(attackPool(war, id), 'allin', world.regions[target].coastal) }, 48)?.winChance ?? 0
+  }
+
+  it('only recommends a neighbor the War Room gives good odds on', () => {
+    const picks = Object.keys(s.nations).flatMap((id) => {
+      const step = firstWarStep(s, world, id, 'war')!
+      return step.target.desk === 'map' ? [{ id, odds: odds(s, id, step.target.region!) }] : []
+    })
+    expect(picks.length).toBeGreaterThan(10)
+    expect(picks.filter((p) => p.odds < 0.6)).toEqual([])
+  })
+
+  it('says how much bigger the army must be, and that many is enough', () => {
+    const how = firstWarStep(s, world, 'egypt', 'war')!.how
+    const [, place, more] = how.match(/too small.*yet\. (.+) is the easiest: train roughly (\d+) more/)!
+    const bigger = structuredClone(s)
+    bigger.nations.egypt.military.units.infantry += Number(more)
+    const target = Object.values(bigger.nations).find((n) => n.name === place)!.capital
+    expect(odds(s, 'egypt', target)).toBeLessThan(0.6)
+    expect(odds(bigger, 'egypt', target)).toBeGreaterThanOrEqual(0.6)
+    expect(firstWarStep(bigger, world, 'egypt', 'war')!.how).toMatch(/you can beat/)
+  })
+})
+
+describe('the first technology', () => {
+  it('sends a country that cannot afford one to a university, and stays quiet once it can', () => {
+    const world = getWorld().map
+    const s = createInitialState(world, { playerRegionId: 'egypt', seed: 1, difficulty: 'normal' })
+    s.nations.egypt.resources.tp = 0
+    const step = researchStep(s, world, 'egypt')!
+    expect(step.how).toMatch(/Build a university/)
+    expect(step.months).toBeGreaterThan(3)
+    expect(step.target).toMatchObject({ desk: 'economy', tab: 'country', region: 'egypt' })
+    s.nations.egypt.resources.tp = 24.5
+    expect(researchStep(s, world, 'egypt')!.how).toMatch(/ready in 1 month\./)
+    s.nations.egypt.resources.tp = 25
+    expect(researchStep(s, world, 'egypt')).toBeNull()
   })
 })

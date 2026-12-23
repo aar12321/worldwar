@@ -1,5 +1,7 @@
 import { isLive } from '../engine/calendar'
-import { firstWarStep, OBJECTIVES, type Advice, type AdviceTarget } from '../engine/advisor'
+import { OBJECTIVES, type Advice, type AdviceTarget } from '../engine/advisor'
+import { firstWarStep, researchStep } from '../engine/firstSteps'
+import type { GameState, Milestone, Nation, Order, WorldMap } from '../engine/types'
 import { getWorld } from '../map/world'
 import { conquestGoal, controlled, countriesTaken, economicGoal, economicShare, goalSentence, populationShare } from '../engine/victory'
 import { useGame } from '../store'
@@ -53,6 +55,14 @@ function Progress({ label, value, goal, text }: { label: string; value: number; 
   )
 }
 
+let lastStep: { key: string; step: ReturnType<typeof firstWarStep> } | null = null
+/** The war step fights trial battles to find the easiest neighbor, so it is worked out again only when something it reads has changed: Live mode redraws many times a month. */
+function warStep(game: GameState, map: WorldMap, player: Nation, step: Milestone, orders: Order[]) {
+  const key = [game.seed, player.id, step, game.turn, orders.length, game.wars.length, game.cases.length, Object.keys(game.casusBelli).length, Math.floor(player.resources.pp), ...Object.values(player.military.units).map(Math.round)].join('|')
+  if (lastStep?.key !== key) lastStep = { key, step: firstWarStep(game, map, player.id, step, orders) }
+  return lastStep.step
+}
+
 /** The parts of the game a new player does not meet in the first steps, each with the desk that holds it. */
 const EXPLORE: [string, AdviceTarget, string][] = [
   ['People and care', { desk: 'economy', tab: 'people' }, 'Twenty-two programs, campaigns and what moves stability'],
@@ -83,9 +93,11 @@ export function Briefing() {
   const reached = new Set(player.milestones ?? [])
   if (orders.some((o) => o.type === 'research')) reached.add('research')
   const left = OBJECTIVES.filter((o) => !reached.has(o.id))
-  const next = left[0]
+  // Research that is months away does not hold up the rest of the list: it keeps its own advice, and the next step takes the lead.
+  const saving = showGuide && left.some((o) => o.id === 'research') ? researchStep(game, getWorld().map, player.id) : null
+  const next = left.find((o) => o.id !== 'research' || !saving || saving.months <= 3) ?? left[0]
   // The war steps name the country and what to do about it now, instead of a rule to remember.
-  const now = showGuide && next ? firstWarStep(game, getWorld().map, player.id, next.id, orders) : null
+  const now = !showGuide || !next ? null : next.id === 'research' ? saving : warStep(game, getWorld().map, player, next.id, orders)
 
   return (
     <PanelShell title="Briefing" kicker={`${player.name} · what needs you this month`} panel="briefing">
@@ -123,6 +135,7 @@ export function Briefing() {
             {OBJECTIVES.map((o) => {
               const done = reached.has(o.id)
               const current = next?.id === o.id
+              const waiting = !done && !current && o.id === 'research' && next !== undefined && OBJECTIVES.indexOf(o) < OBJECTIVES.indexOf(next)
               return (
                 <li key={o.id} className={`rounded-xl px-3 py-2 flex items-center gap-3 ${current ? 'bg-[#0a84ff]/18 border border-[#0a84ff]/60' : 'bg-white/5'}`}>
                   <span aria-hidden className={`flex-none w-6 h-6 rounded-full flex items-center justify-center text-[13px] font-bold ${done ? 'bg-[#30d158] text-black' : 'border border-white/35 text-transparent'}`}>
@@ -131,11 +144,17 @@ export function Briefing() {
                   <span className="min-w-0 flex-1">
                     <span className={`block text-[15px] font-semibold ${done ? 'text-white/60 line-through' : ''}`}>{o.title}</span>
                     {current && <span className="block text-[13px] text-white/80">{now?.how ?? o.how}</span>}
+                    {waiting && <span className="block text-[13px] text-white/70">{saving?.how}</span>}
                     <span className="sr-only">{done ? 'Done' : 'Not done yet'}</span>
                   </span>
                   {current && (
                     <button className="btn btn-primary shrink-0" onClick={() => goTo(now?.target ?? o.target)}>
                       Show me
+                    </button>
+                  )}
+                  {waiting && saving && (
+                    <button className="btn btn-quiet shrink-0" onClick={() => goTo(saving.target)}>
+                      Speed it up
                     </button>
                   )}
                 </li>

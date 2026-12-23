@@ -263,7 +263,7 @@ export function HUD() {
             <Row k={live ? 'Waiting for the 1st' : 'Waiting for next turn'} v={fmt(-committed.capital)} />
             {player.inDebt && <p className="text-[13px] text-[#ff6961]">In debt. Stability is falling.</p>}
           </Resource>
-          <Resource label="Food" amount={player.resources.food} delta={signed(econ.netFood)} warn={player.foodShortage || econ.netFood < 0}>
+          <Resource label="Food" amount={player.resources.food} delta={signed(econ.netFood)} warn={player.foodShortage || econ.netFood < -0.05}>
             <Row k="Grown" v={signed(econ.foodProduction)} />
             <Row k="Eaten" v={signed(-econ.foodConsumption)} warn />
             <Row k="Farm levels" v={`${econ.buildings.farm}`} />
@@ -277,7 +277,7 @@ export function HUD() {
             <Row k="University levels" v={`${econ.buildings.university}`} />
             <p className="text-[13px] text-white/65">Spend it in Research. A technology you pick arrives when the month ends.</p>
           </Resource>
-          <Resource label="Oil" amount={player.resources.oil} delta={signed(econ.netOil)} warn={player.oilShortage || econ.netOil < 0}>
+          <Resource label="Oil" amount={player.resources.oil} delta={signed(econ.netOil)} warn={player.oilShortage || econ.netOil < -0.05}>
             <Row k="Pumped" v={signed(econ.oilProduction)} />
             <Row k="Burned by your units" v={signed(-econ.oilUse)} warn />
             {player.oilShortage ? <p className="text-[13px] text-[#ff6961]">Out of oil: tanks, planes and ships fight at 60%.</p> : <p className="text-[13px] text-white/65">Tanks, planes and warships burn it. Buy more on the market in Economy.</p>}
@@ -286,7 +286,7 @@ export function HUD() {
             <Row k="Made each month" v={signed(econ.steelProduction)} />
             <p className="text-[13px] text-white/65">Tanks, artillery, planes and warships are built from steel. Factories and mines make it.</p>
           </Resource>
-          <Resource label="Goods" amount={player.resources.goods} delta={signed(econ.netGoods)} warn={player.goodsShortage || econ.netGoods < 0}>
+          <Resource label="Goods" amount={player.resources.goods} delta={signed(econ.netGoods)} warn={player.goodsShortage || econ.netGoods < -0.05}>
             <Row k="Made" v={signed(econ.goodsProduction)} />
             <Row k="Bought by your people" v={signed(-econ.goodsUse)} warn />
             {player.goodsShortage && <p className="text-[13px] text-[#ff6961]">Sold out: people are restless and stability drops.</p>}
