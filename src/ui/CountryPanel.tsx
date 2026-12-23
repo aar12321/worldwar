@@ -82,7 +82,7 @@ export function CountryPanel() {
         ? `${owner.name} is your ally.`
         : pact
           ? `You have a pact with ${owner.name}. Neither side may attack.`
-          : `Belongs to ${owner.name}. You must declare war before you can attack.`
+          : `${owner.name === mr.name ? 'An independent country.' : `Belongs to ${owner.name}.`} You must declare war before you can attack.`
 
   return (
     <aside key={selected} data-section="country" aria-label={mr.name} className="country-card surface">

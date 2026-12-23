@@ -409,6 +409,10 @@ input[type='range'] {
   justify-content: space-between;
   gap: 12px;
 }
+/* The numbers wrap before the turn button or the clock gives up any width. */
+.hud-row > .hud-next {
+  flex-shrink: 0;
+}
 
 .tip-bubble {
   display: none;

@@ -11,6 +11,12 @@ npm test           # engine unit tests (Vitest)
 npm run build      # type-check + production bundle
 ```
 
+## Saves, sound and controllers
+
+- **Saves.** The game saves itself in the browser. Named slots, backups and save files open from **Load game** on the main menu, or from Settings. A backup is kept every quarter and before a campaign is replaced.
+- **Sound.** Effects and music are synthesized by the code in `src/audio`; there are no audio files. Volumes are in Settings.
+- **Controller.** Any standard gamepad works in the menus and on the globe. The buttons are listed under Help, Keyboard shortcuts.
+
 ## How to play
 
 The game has two modes, chosen when you start. In **Turns** (the default), one turn is one month, starting January 2026, and nothing moves until you press **Next turn** (or Enter). In **Live** (for one player), time flows by itself and you watch armies march: see [Live mode](#live-mode).
@@ -297,6 +303,8 @@ src/
   net/         Online play (liveRoom.ts: the pure rules of a shared live game): protocol (messages, room codes, compressed snapshots), transport (Supabase Realtime with reconnect status, same-browser fallback), session (lobby, host terms and takeover, seats, ready, timer), saves (rooms kept on each device)
   map/world.ts Natural Earth 110m countries -> regions, adjacency, coastlines, sea lanes
   ui/          React: globe, HUD, drawers, Modal, battle window, diplomacy, tech tree. ui/globe has the army layer (badges, routes, missile arcs) and the border layer (border lines by tension, forces on station); ui/liveClock.ts is the one loop that runs a live game's clock
+  audio/       Sound effects and score, synthesized in the browser
+  save/        Save slots and backups (compressed), and the guard against two tabs on one save
   store.ts     Zustand store: orders, turn flow, battle queue, autosave (localStorage)
 ```
 
