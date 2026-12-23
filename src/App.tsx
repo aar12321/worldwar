@@ -77,7 +77,7 @@ function useShortcuts() {
         // A focused button, a disclosure, a tab or a row uses Enter for itself.
         if (belongsToControl({ key: 'Enter', target }) || e.repeat) return
         e.preventDefault()
-        st.endTurn()
+        st.playTurn()
       } else if (e.key === ' ' && isLive(st.game)) {
         // A focused button uses Space for itself.
         if (belongsToControl({ key: ' ', target }) || e.repeat) return

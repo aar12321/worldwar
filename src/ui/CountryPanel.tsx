@@ -17,12 +17,15 @@ import { powerView, showPower } from '../engine/intel'
 import { validateOrder } from '../engine/orders'
 import { BUILDING_TYPES, UNIT_TYPES } from '../engine/types'
 import { garrisonStrength } from '../engine/warfare'
-import { outlookAt, roughOdds } from '../engine/forecast'
+import { roughOdds } from '../engine/forecast'
 import { commandLevel } from '../engine/commander'
 import { netWarScore } from '../engine/warscore'
 import { getWorld } from '../map/world'
 import { useGame } from '../store'
 import type { GameState, RegionId, WorldMap } from '../engine/types'
+import { attackPool } from '../engine/deploy'
+import { isLive } from '../engine/calendar'
+import { choiceForecast } from './attackChoices'
 import { useHumanName, usePlayerView } from './hooks'
 import { UnitIcon } from './icons'
 import { MilitaryCompare } from './MilitaryCompare'
@@ -60,7 +63,12 @@ export function CountryPanel() {
   const myPower = militaryPower(game, player.id)
   const theirView = mine ? { value: myPower, exact: true } : powerView(game, player.id, owner.id)
   const theirPower = theirView.value
-  const odds = war ? outlookAt(game, map, player.id, selected) : null
+  // The same forecast the War Room opens with, so the two never disagree about the same force.
+  const pool = war ? attackPool(game, player.id, orders, isLive(game)) : null
+  const chance = (c: 'main' | 'allin') => pool && choiceForecast(game, map, player.id, selected, 'assault', pool, c, mr.coastal)
+  const main = chance('main')
+  const allin = chance('allin')
+  const odds = main && allin ? { main, allin } : null
   const exactOdds = commandLevel(game, player.id) >= 1
   const oddsText = (f: { winChance: number }) => (exactOdds ? `${Math.round(f.winChance * 100)}%` : roughOdds(game, player.id, selected, f.winChance).text.replace('about ', '~'))
   const settling = region.integration < 1
@@ -121,7 +129,7 @@ export function CountryPanel() {
               <span>Plan an attack</span>
               {attackErr && <span className="text-[12px] font-medium text-white/90 normal-case">{speak(attackErr)}</span>}
             </button>
-            <button className="btn btn-primary" onClick={() => openDiplomacy(owner.id)}>
+            <button className="btn" onClick={() => openDiplomacy(owner.id, { peace: true })}>
               Make peace
             </button>
           </div>
@@ -170,7 +178,7 @@ export function CountryPanel() {
                     Attacking {mr.name} now: a main force wins <b className="text-white/90">{oddsText(odds.main)}</b>, everything <b className="text-white/90">{oddsText(odds.allin)}</b>.
                   </>
                 ) : (
-                  'Out of reach for now: odds appear when you can attack. A main force usually needs about twice their strength to be sure.'
+                  'Odds appear here when you can attack this country. A main force usually needs about twice their strength to be sure.'
                 )}
               </p>
             )}

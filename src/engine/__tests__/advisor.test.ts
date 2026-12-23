@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createInitialState } from '../../data/startingNations'
 import { getWorld } from '../../map/world'
-import { advise } from '../advisor'
+import { advise, firstWarStep } from '../advisor'
 import { applyOrderNow, resolveTurn } from '../resolveTurn'
 import { lineMap, setMilitary, startState } from './fixtures'
 
@@ -202,5 +202,36 @@ describe('first-game goals', () => {
     expect(s.nations.r0.milestones).toContain('capture')
     s = resolveTurn(s, map, [])
     expect(s.nations.r1.milestones ?? []).toEqual([])
+  })
+})
+
+describe('the first war, step by step', () => {
+  it('names the weakest neighbor, then the case, then the reason, then the country to attack', () => {
+    const s = startState(map)
+    s.nations.r0.resources.pp = 200
+    setMilitary(s, 'r0', { infantry: 12, armor: 3 })
+    setMilitary(s, 'r1', { infantry: 1 })
+    const start = firstWarStep(s, map, 'r0', 'war')!
+    expect(start.target).toEqual({ desk: 'map', region: 'r1' })
+    expect(start.how).toMatch(/Build a case/)
+    applyOrderNow(s, map, { type: 'buildCase', nationId: 'r0', target: 'r1' })
+    const waiting = firstWarStep(s, map, 'r0', 'war')!
+    expect(waiting.how).toMatch(/ready in 3 months/)
+    s.cases = []
+    s.casusBelli['r0|r1'] = s.turn + 5
+    s.reasons['r0|r1'] = 'Border incident'
+    expect(firstWarStep(s, map, 'r0', 'war')!.how).toMatch(/border incident.*declare war/)
+    s.nations.r0.resources.pp = 3
+    expect(firstWarStep(s, map, 'r0', 'war')!.how).toMatch(/you have 3/)
+    s.wars = ['r0|r1']
+    expect(firstWarStep(s, map, 'r0', 'win')!.target).toEqual({ desk: 'warRoom', region: 'r1' })
+    expect(firstWarStep(s, map, 'r0', 'build')).toBeNull()
+  })
+
+  it('has something to say for every nation in the real world', () => {
+    const world = getWorld().map
+    const s = createInitialState(world, { playerRegionId: 'mexico', seed: 1, difficulty: 'normal' })
+    const silent = Object.keys(s.nations).filter((id) => !firstWarStep(s, world, id, 'war'))
+    expect(silent).toEqual([])
   })
 })

@@ -3,7 +3,7 @@ import { ELECTION } from '../data/government'
 import { SECTORS, SECTOR_IDS } from '../data/business'
 import { MISSILES, MISSILE_TYPES } from '../data/missiles'
 import { TECHS } from '../data/techTree'
-import { BUILDING_SPECS, UNIT_SPECS, buildingCost, weaponCost } from '../data/unitTypes'
+import { BUILDING_SPECS, COSTS, UNIT_SPECS, buildingCost, weaponCost } from '../data/unitTypes'
 import { nextWeaponLevel } from './arms'
 import { incomingArmies } from './armies'
 import { absDate, clockOf, isLive } from './calendar'
@@ -17,7 +17,7 @@ import { difficultyOf } from '../data/difficulty'
 import { FACTION } from '../data/factions'
 import { BLOC } from '../data/blocs'
 import { joinProblem } from './bloc'
-import { alliesOf, atWar, enemiesOf, hasPact, isAllied, maxWars, puppetsOf, territoriesOf, totalUnits } from './helpers'
+import { alliesOf, atWar, enemiesOf, hasPact, isAllied, justificationOf, maxWars, puppetsOf, territoriesOf, totalUnits } from './helpers'
 import { factionOf, seatsUsed, votesWaiting } from './factions'
 import { invitablePartners } from './partners'
 import { homePower, militaryPower, militarySheet } from './militaryStats'
@@ -40,6 +40,8 @@ import { threatWatch } from './threats'
 import { recommendPreset, supplyOf, theatresOf } from './theatres'
 import { canAttackRegion, forecastAttack, garrisonStrength } from './warfare'
 import { netWarScore } from './warscore'
+import { powerView } from './intel'
+import { JUSTIFY } from '../data/war'
 
 /** The parts of the People tab. */
 export type PeopleSection = 'overview' | 'health' | 'learning' | 'work' | 'family' | 'safety' | 'campaigns'
@@ -618,7 +620,7 @@ export function advise(s: GameState, map: WorldMap, nationId: NationId, pending:
       add('idea', 35, {
         id: 'expand',
         title: `${name(target.region)} is your weakest neighbor`,
-        detail: `You are about ${target.ratio.toFixed(1)} times as strong as ${s.nations[target.owner].name}. Declaring war costs influence, and every war has a monthly bill.`,
+        detail: `You are about ${target.ratio.toFixed(1)} times as strong as ${s.nations[target.owner].name}. Build a case first: with a reason, a war costs far less influence and good will. Every war has a monthly bill.`,
         action: 'Look at it',
         target: { desk: 'map', region: target.region },
       })
@@ -680,7 +682,48 @@ export const OBJECTIVES: { id: Milestone; title: string; how: string; target: Ad
   { id: 'build', title: 'Upgrade your country', how: 'Open Economy and buy a factory or a farm.', target: { desk: 'economy', tab: 'country' } },
   { id: 'train', title: 'Train a unit', how: 'Open Military and train infantry, tanks or planes.', target: { desk: 'military', tab: 'forces' } },
   { id: 'research', title: 'Research a technology', how: 'Open Research and pick one you can afford.', target: { desk: 'research' } },
-  { id: 'war', title: 'Declare war on a neighbor', how: 'Click a country on the globe, then Declare war.', target: { desk: 'military', tab: 'wars' } },
+  { id: 'war', title: 'Declare war on a neighbor', how: 'Click a neighbor on the globe and build a case against it. With a reason for war, declaring one is cheap.', target: { desk: 'military', tab: 'wars' } },
   { id: 'win', title: 'Win a battle', how: 'Plan an attack in the War Room and push the Defense Line back.', target: { desk: 'military', tab: 'wars' } },
   { id: 'capture', title: 'Capture a country', how: 'Keep attacking until the Defense Line reaches zero.', target: { desk: 'military', tab: 'wars' } },
 ]
+
+/**
+ * The next thing to do about a first war, worked out from the month: who is the easiest neighbor, whether a case is being built, and whether
+ * the reason for war is ready. Once at war it points at the enemy country that can be attacked. Null when the general text is all there is to say.
+ */
+export function firstWarStep(s: GameState, map: WorldMap, nationId: NationId, step: Milestone, pending: Order[] = []): { how: string; target: AdviceTarget } | null {
+  const n = s.nations[nationId]
+  if (!n?.alive || (step !== 'war' && step !== 'win' && step !== 'capture')) return null
+  if (step !== 'war') {
+    const open = Object.values(s.regions)
+      .filter((r) => atWar(s, nationId, r.owner) && canAttackRegion(s, map, nationId, r.id).ok)
+      .sort((a, b) => a.line - b.line || (a.id < b.id ? -1 : 1))[0]
+    if (!open) return null
+    const place = map.regions[open.id].name
+    return {
+      how: step === 'win' ? `Open the War Room on ${place}. It shows your chance to win before you send anyone.` : `${place}'s Defense Line is at ${open.line.toFixed(1)}. Each battle you win pushes it down, and at zero the country is yours.`,
+      target: { desk: 'warRoom', region: open.id },
+    }
+  }
+  const capitalOf = (id: NationId): RegionId => (s.regions[s.nations[id].capital]?.owner === id ? s.nations[id].capital : (Object.values(s.regions).find((r) => r.owner === id)?.id ?? s.nations[id].capital))
+  // Whether a war is possible at all: the influence it costs can still be saved up, so it is left out here.
+  const funded = { ...s, nations: { ...s.nations, [nationId]: { ...n, resources: { ...n.resources, pp: 1e6 } } } }
+  const allowed = (id: NationId) => validateOrder(funded, map, { type: 'declareWar', nationId, target: id }, []) === null
+  const reason = Object.keys(s.nations).find((id) => s.nations[id].alive && justificationOf(s, nationId, id) && allowed(id))
+  const price = COSTS.declareWarWithCasusBelli
+  if (reason && n.resources.pp < price) return { how: `You have a reason to fight ${s.nations[reason].name}. Declaring war costs ${price} influence and you have ${Math.floor(n.resources.pp)}: it grows every month.`, target: { desk: 'map', region: capitalOf(reason) } }
+  if (reason) return { how: `You have a reason to fight ${s.nations[reason].name}: ${justificationOf(s, nationId, reason)!.reason.toLowerCase()}. Open its card and declare war while the reason lasts.`, target: { desk: 'map', region: capitalOf(reason) } }
+  const file = s.cases.find((c) => c.holder === nationId && s.nations[c.target]?.alive)
+  const queued = pending.find((o) => o.type === 'buildCase' && o.nationId === nationId)
+  const against = file?.target ?? (queued?.type === 'buildCase' ? queued.target : undefined)
+  if (against) {
+    const months = file ? Math.max(1, file.ready - s.turn) : JUSTIFY.caseMonths
+    return { how: `Your case against ${s.nations[against].name} is ready in ${months} month${months === 1 ? '' : 's'}. Train units until then, and end the month to move on.`, target: { desk: 'military', tab: 'forces' } }
+  }
+  const near = new Set<NationId>()
+  for (const r of Object.values(s.regions)) if (r.owner === nationId) for (const id of [...map.regions[r.id].neighbors, ...map.regions[r.id].seaLanes]) if (s.regions[id] && s.regions[id].owner !== nationId) near.add(s.regions[id].owner)
+  // What the player's own estimates say, so the pick gives away nothing a spy would have to find out.
+  const easiest = [...near].filter(allowed).sort((a, b) => powerView(s, nationId, a).value - powerView(s, nationId, b).value || (a < b ? -1 : 1))[0]
+  if (!easiest) return null
+  return { how: `${s.nations[easiest].name} looks like your weakest neighbor. Open its card and press Build a case (${JUSTIFY.caseCost} influence). In ${JUSTIFY.caseMonths} months you have a reason, and war is cheap.`, target: { desk: 'map', region: capitalOf(easiest) } }
+}

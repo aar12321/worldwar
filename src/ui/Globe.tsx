@@ -13,6 +13,7 @@ import { getWorld, type CountryFeature } from '../map/world'
 import { useGame } from '../store'
 import { nearLabel } from './globe/labels'
 import { useSlowGame } from './hooks'
+import { useIdleGlobe } from './globe/idle'
 import { paintSignature } from './globe/paint'
 import { useArmyLayer } from './globe/useArmyLayer'
 import { useMissileFx } from './globe/useMissileFx'
@@ -445,6 +446,11 @@ export function WorldGlobe() {
   const launchSite = game?.nations[game.playerId]?.space?.missions.length ? game.nations[game.playerId].capital : ''
   const spaceRings = useMemo(() => (launchSite && map.regions[launchSite] ? [{ lat: map.regions[launchSite].lat, lng: map.regions[launchSite].lng, color: '#bf5af2', maxRadius: 3.2, repeat: 2200 }] : []), [launchSite])
   const allRings = useMemo(() => (army.threatRings.length || spaceRings.length || presence.rings.length || missileFx.rings.length ? [...rings, ...army.threatRings, ...spaceRings, ...presence.rings, ...missileFx.rings] : rings), [rings, army.threatRings, spaceRings, presence.rings, missileFx.rings])
+
+  // Rings and drawn arcs repeat for as long as they are there; the dashes along paths are slow and can be drawn less often.
+  const motion = useRef({ fast: false, slow: false })
+  motion.current = { fast: allRings.length > 0 || (armyProps.arcsData?.length ?? 0) > 0 || (fxProps.pointsData?.length ?? 0) > 0, slow: !reducedMotion && (pathsData?.length ?? 0) > 0 }
+  useIdleGlobe(ref, motion)
 
   const ringColor = useCallback((r: object) => (t: number) => withAlpha((r as { color: string }).color, Math.max(0, 1 - t)), [])
 

@@ -1,5 +1,5 @@
 import { isLive } from '../engine/calendar'
-import { OBJECTIVES, type Advice, type AdviceTarget } from '../engine/advisor'
+import { firstWarStep, OBJECTIVES, type Advice, type AdviceTarget } from '../engine/advisor'
 import { getWorld } from '../map/world'
 import { conquestGoal, controlled, countriesTaken, economicGoal, economicShare, goalSentence, populationShare } from '../engine/victory'
 import { useGame } from '../store'
@@ -84,6 +84,8 @@ export function Briefing() {
   if (orders.some((o) => o.type === 'research')) reached.add('research')
   const left = OBJECTIVES.filter((o) => !reached.has(o.id))
   const next = left[0]
+  // The war steps name the country and what to do about it now, instead of a rule to remember.
+  const now = showGuide && next ? firstWarStep(game, getWorld().map, player.id, next.id, orders) : null
 
   return (
     <PanelShell title="Briefing" kicker={`${player.name} · what needs you this month`} panel="briefing">
@@ -128,11 +130,11 @@ export function Briefing() {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className={`block text-[15px] font-semibold ${done ? 'text-white/60 line-through' : ''}`}>{o.title}</span>
-                    {current && <span className="block text-[13px] text-white/80">{o.how}</span>}
+                    {current && <span className="block text-[13px] text-white/80">{now?.how ?? o.how}</span>}
                     <span className="sr-only">{done ? 'Done' : 'Not done yet'}</span>
                   </span>
                   {current && (
-                    <button className="btn btn-primary shrink-0" onClick={() => goTo(o.target)}>
+                    <button className="btn btn-primary shrink-0" onClick={() => goTo(now?.target ?? o.target)}>
                       Show me
                     </button>
                   )}

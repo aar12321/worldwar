@@ -341,6 +341,10 @@ export interface GameStore {
   openWarRoom(target: RegionId | null): void
   setAircraftOpen(open: boolean): void
   endTurn(): void
+  /** What the button and the Enter key do: says the month is being played, lets that be drawn, then plays it. */
+  playTurn(): void
+  /** A month is being played: the button says so. */
+  resolving: boolean
   /** Live games: start or stop the clock. */
   play(): void
   pause(): void
@@ -1082,6 +1086,7 @@ export const useGame = create<GameStore>((set, get) => ({
   savedAt: null,
   saveFailed: false,
   displaced: false,
+  resolving: false,
   confirm: null,
   paletteOpen: false,
   deskTabs: {},
@@ -1617,6 +1622,27 @@ export const useGame = create<GameStore>((set, get) => ({
     set({ orders: next })
     writeOrders(next)
     return plans.length
+  },
+
+  playTurn() {
+    const { game, resolving, fxQueue } = get()
+    if (resolving) return
+    // Nothing to work out here: a live game, a decision still to make, or a room where the host plays the month.
+    if (session || !game || isLive(game) || game.pendingEvent || game.outcome !== 'playing' || fxQueue.length > 0) return get().endTurn()
+    set({ resolving: true })
+    let done = false
+    const run = () => {
+      if (done) return
+      done = true
+      try {
+        get().endTurn()
+      } finally {
+        set({ resolving: false })
+      }
+    }
+    // One frame to draw the label, then the work. A hidden tab draws no frames, so a timer stands behind it.
+    if (typeof requestAnimationFrame !== 'undefined') requestAnimationFrame(() => setTimeout(run, 0))
+    setTimeout(run, 150)
   },
 
   endTurn() {

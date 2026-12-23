@@ -136,7 +136,8 @@ export function HUD() {
   const view = usePlayerView()
   const fxBusy = useGame((s) => s.fxQueue.length > 0)
   const reduced = useGame((s) => s.settings.reducedMotion)
-  const endTurn = useGame((s) => s.endTurn)
+  const endTurn = useGame((s) => s.playTurn)
+  const resolving = useGame((s) => s.resolving)
   const setReady = useGame((s) => s.setReady)
   const online = useGame((s) => (s.online?.status === 'playing' ? s.online : null))
   const setPanel = useGame((s) => s.setPanel)
@@ -175,7 +176,7 @@ export function HUD() {
   const watching = !!online && game.eliminated.includes(game.playerId)
   const waiting = !!online && online.ready.includes(game.playerId)
   const blocked = !!game.pendingEvent || fxBusy || game.outcome !== 'playing' || watching
-  const label = game.pendingEvent ? 'Decide first' : fxBusy ? 'Battle playing' : watching ? 'Watching' : online ? (waiting ? 'Waiting for others' : 'Ready') : 'Next turn'
+  const label = game.pendingEvent ? 'Decide first' : resolving ? 'Playing the month…' : fxBusy ? 'Battle playing' : watching ? 'Watching' : online ? (waiting ? 'Waiting for others' : 'Ready') : 'Next turn'
   const civic = econ.buildings.civic
 
   return (
@@ -305,6 +306,7 @@ export function HUD() {
           <button
             className={`btn btn-primary px-4 py-3 text-[15px] ${blocked || waiting ? '' : 'pulse-cta'}`}
             disabled={blocked}
+            aria-busy={resolving}
             onClick={online && waiting ? () => setReady(false) : endTurn}
             title={online ? (waiting ? 'Press to keep planning' : 'Done planning (Enter)') : 'Resolve the month (Enter)'}
           >
