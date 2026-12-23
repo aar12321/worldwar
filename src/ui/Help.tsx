@@ -1,3 +1,4 @@
+import { PAD_ROWS } from './gamepad'
 import { useEffect } from 'react'
 import { isLive } from '../engine/calendar'
 import { useGame } from '../store'
@@ -122,6 +123,19 @@ export function KeysSheet({ live }: { live: boolean }) {
           </dl>
         </section>
       ))}
+      <section aria-label="Controller">
+        <h3 className="text-[15px] font-semibold mb-1.5">Controller</h3>
+        <dl className="keys-grid">
+          {PAD_ROWS.map((r) => (
+            <div key={r.button} className="keys-row">
+              <dt>
+                <kbd className="kbd">{r.button}</kbd>
+              </dt>
+              <dd className="text-[14px] text-white/85">{r.does}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
     </div>
   )
 }

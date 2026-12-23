@@ -10,6 +10,7 @@ import { globeBridge } from './globeBridge'
 import { difficultyHint, difficultyReason, nationScore, nationTier, rankNations, suggestedDifficulty } from './nationList'
 import { OnlineEntry } from './Online'
 import { LoadGame } from './Saves'
+import { MenuSettings } from './MenuSettings'
 import { ScenarioPicker } from './ScenarioPicker'
 
 export function Setup() {
@@ -31,6 +32,7 @@ export function Setup() {
 
   const nations = useMemo(() => rankNations(map), [map])
   const [onlineOpen, setOnlineOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [loadOpen, setLoadOpen] = useState(false)
   const askConfirm = useGame((s) => s.askConfirm)
   const [sort, setSort] = useState<'strength' | 'name'>('strength')
@@ -235,6 +237,9 @@ export function Setup() {
           </button>
         </div>
         <div className="flex gap-2">
+          <button className="btn flex-1 py-2.5 text-[14px]" data-menu-settings onClick={() => setSettingsOpen(true)}>
+            Settings
+          </button>
           <button className="btn flex-1 py-2.5 text-[14px]" onClick={() => setLoadOpen(true)}>
             Load game
           </button>
@@ -246,6 +251,7 @@ export function Setup() {
         </div>
       </motion.div>
     </div>
+      {settingsOpen && <MenuSettings onClose={() => setSettingsOpen(false)} />}
       {loadOpen && <LoadGame onClose={() => setLoadOpen(false)} />}
       {onlineOpen && <OnlineEntry onClose={() => setOnlineOpen(false)} />}
       {scenarioOpen && <ScenarioPicker current={scenario} nation={selected} onPick={chooseScenario} onClose={() => setScenarioOpen(false)} />}

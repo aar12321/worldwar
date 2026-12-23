@@ -27,6 +27,8 @@ import { goBack, installNav } from './ui/navState'
 import { currentTab, targetForKey, visibleTabs } from './ui/registry'
 import { regCtxOf } from './ui/regCtx'
 import { Lobby } from './ui/Online'
+import { useGamepad } from './ui/useGamepad'
+import { useAudio } from './ui/useAudio'
 import { WarRoom } from './ui/WarRoom'
 
 // The globe (three.js, about 2 MB) and the big desks load in their own files, so the start screen appears at once.
@@ -171,6 +173,8 @@ export default function App() {
   useShortcuts()
   usePrefsEffects()
   useFlushOnExit()
+  useAudio()
+  const pad = useGamepad()
   useLiveClock(live)
   useOnlineClock(liveOnline)
   const reduced = useGame((s) => s.settings.reducedMotion)
@@ -215,6 +219,7 @@ export default function App() {
           <GameOver />
         </>
       )}
+      {pad && inGame && panel === 'none' && <div className="pad-mark" aria-hidden />}
       <ConfirmDialog />
       <DisplacedDialog />
       <Toasts />

@@ -137,6 +137,8 @@ export class FxEngine {
   readonly armies = new ArmyLayer()
   /** Called with a strength (0..1.6) when something big lands. */
   onShake: ((strength: number) => void) | null = null
+  /** Something that would be heard: a blast (0 to 1 for its size), an interception, a launch, a nuclear strike. */
+  onSound: ((name: 'blast' | 'intercept' | 'launch' | 'nuke', strength: number) => void) | null = null
   /** Called when the camera should look at the action: lat, lng, importance (0..1). */
   onAction: ((lat: number, lng: number, importance: number) => void) | null = null
   stats: EngineStats = { frames: 0, jsMs: 0, particles: 0, effects: 0, flights: 0, blits: 0, spawned: 0, dropped: 0, rejected: 0, evicted: 0, reused: 0, tier: 'high' }
@@ -440,12 +442,16 @@ export class FxEngine {
           this.debris(f.lat, f.lng, big ? 6 : 3, 0.55, 5)
         }
         this.onAction?.(f.lat, f.lng, clamp01(f.b / 16))
+        // Only the blasts that shake the screen are the player's own business; the rest are thunder far away.
+        this.onSound?.('blast', clamp01(f.b / 16) * (f.c > 0 ? 1 : 0.25))
         break
       case K.BURST:
+        this.onSound?.('intercept', 0.5)
         if (!this.reduced) this.debris(f.lat, f.lng, 8, 0.45, 4.5)
         if (!this.reduced) this.sparks(f.lat, f.lng, 8, 0.7, 6, COLORS[f.col] ?? '#ffffff')
         break
       case K.SCREEN:
+        this.onSound?.('nuke', 1)
         if (this.onShake && f.c > 0 && !this.reduced) this.onShake(f.c)
         break
       case K.FIREBALL:

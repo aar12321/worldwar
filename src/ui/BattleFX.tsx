@@ -13,6 +13,7 @@ import { globeBridge, useFx } from './globeBridge'
 import { UnitIcon } from './icons'
 import { Modal } from './Modal'
 import { BattleScene } from '../fx/BattleScene'
+import { gameAudio } from '../audio/audio'
 import { Ticker } from '../fx/Ticker'
 import { LineBar } from './WarRoom'
 
@@ -122,6 +123,7 @@ export function BattleFX() {
             if (i < rounds && region) {
               const r = battle.rounds[i]
               useFx.getState().addRing({ lat: region.lat, lng: region.lng, color: i === 2 ? NEON.magenta : NEON.amber, maxRadius: 2.5 + Math.min(5, r.attackerDamage + r.defenderDamage) }, 1100)
+              gameAudio.play('volley', Math.min(1, (r.attackerDamage + r.defenderDamage) / 14))
               if (!reduced) useFx.getState().shake(Math.min(0.8, 0.25 + (r.attackerDamage + r.defenderDamage) * 0.08))
             }
             if (i === rounds - 1) useFx.getState().reveal(battle.id)
@@ -136,6 +138,14 @@ export function BattleFX() {
     // The battle id is the only thing that restarts the scene.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [battleId])
+
+  // The result is heard when it is shown, however it was reached. `shown` goes back to zero for the next battle.
+  useEffect(() => {
+    const st = useGame.getState()
+    const b = st.fxQueue[0]
+    if (!b || !st.game || shown <= b.rounds.length) return
+    gameAudio.play(verdict(b, st.game.playerId, '').good ? 'battleWon' : 'battleLost')
+  }, [shown])
 
   if (!battle || !game) return null
   const region = map.regions[battle.regionId]

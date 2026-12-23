@@ -31,6 +31,7 @@ import { takeoverNote } from './ui/onlineLiveText'
 import { speak } from './ui/plain'
 import type { PendingConfirm } from './ui/confirmRules'
 import { addBackup, BACKUP_EVERY, dropOldestBackup, infoOf, listBackups, openBackup, packSave, readInfo, unpackSave, type Backup, type SaveInfo } from './save/archive'
+import { defaultAudio, sanitizeAudio, type AudioPrefs } from './audio/audio'
 import { createTabGuard } from './save/tabGuard'
 import { applyPrefs, defaultPrefs, migrateSettingsUi, motionReduced, sanitizePrefs, systemReducesMotion, type UiPrefs } from './ui/prefs'
 import { isProgramSection, setProgramSection } from './ui/programSection'
@@ -84,6 +85,8 @@ export interface Settings {
   liveSpeed: 1 | 2 | 4
   /** How the interface looks and behaves for this person: text size, contrast, density, pins, recents. */
   ui: UiPrefs
+  /** How loud the game is. */
+  audio: AudioPrefs
 }
 
 export interface Toast {
@@ -380,6 +383,7 @@ const defaultSettings: Settings = {
   liveReport: 'note',
   liveSpeed: 1,
   ui: defaultPrefs(),
+  audio: defaultAudio(),
 }
 
 /** Keeps a stored setting only if it has a value the game understands. */
@@ -399,6 +403,7 @@ function sanitizeSettings(raw: Partial<Settings>): Settings {
     liveReport: oneOf(merged.liveReport, ['note', 'pause'], 'note'),
     liveSpeed: oneOf(merged.liveSpeed, [1, 2, 4], 1),
     ui,
+    audio: sanitizeAudio(raw.audio),
   }
 }
 
